@@ -9,6 +9,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Http;
 
 class SetupPasswordNotification extends Notification implements ShouldQueue
 {
@@ -36,6 +37,7 @@ class SetupPasswordNotification extends Notification implements ShouldQueue
                 'user_email' => $notifiable->email,
                 'token' => $this->token,
                 'user_id' => $notifiable->id,
+                'app_url' => config('app.url'),
             ]);
             
             // // Use the direct route instead of Filament's internal routing
@@ -52,10 +54,20 @@ class SetupPasswordNotification extends Notification implements ShouldQueue
                 Log::error('Route filament.user.auth.register does not exist');
                 
                 // Fallback to a regular URL if route doesn't exist
-                $url = url('/user/auth/register') . '?token=' . $this->token . '&email=' . $notifiable->email;
-            } else {
-                // Generate signed route - FIXED PATH from /register to /register
-                $url = url('/user/auth/register') . '?' . http_build_query([
+                $url = rtrim(config('app.url'), '/') . '/user/auth/register?' . http_build_query([
+                    'token' => $this->token,
+                    'email' => $notifiable->email,
+                ]);
+            } 
+            else {
+                // Generate signed route for the user authentication register page
+                // Ensure we use the correct domain from app.url config
+                $baseUrl = config('app.url');
+                
+                // Log the base URL to help with debugging
+                Log::info('Using base URL for password reset', ['base_url' => $baseUrl]);
+                
+                $url = rtrim($baseUrl, '/') . '/user/auth/register?' . http_build_query([
                     'token' => $this->token,
                     'email' => $notifiable->email,
                 ]);
