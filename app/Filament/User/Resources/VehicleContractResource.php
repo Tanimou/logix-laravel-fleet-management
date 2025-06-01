@@ -387,15 +387,17 @@ class VehicleContractResource extends Resource
             ->get();
         $contractIds = $fleets->pluck('vehicle_contract_id')->filter()->unique()->toArray();
         if (!empty($contractIds)) {
-            $query->whereIn('id', $contractIds)
-                  ->where('contract_end_date', '<', $now)
-                  ->whereNotIn('status', ['draft', 'inactive'])
-                  ->update(['status' => 'expired']);
+            $query->whereIn('id', $contractIds);
+                 // ->where('contract_end_date', '<', $now)
+                  //->whereNotIn('status', ['draft', 'inactive'])
+                  //->update(['status' => 'expired']);
         } else {
             // If no fleets, return empty query
             $query->whereRaw('0 = 1');
         }
-        // // Update expired contracts            
+        
+         // Update expired contracts
+                     
         return $query;
     }
 }
