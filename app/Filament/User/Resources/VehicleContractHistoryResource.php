@@ -28,7 +28,7 @@ class VehicleContractHistoryResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-clock';
     protected static ?string $navigationGroup = 'Gestion de flotte';
     protected static ?string $navigationLabel = 'Historique de contrat de véhicules';
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 1;
         public static function getPluralModelLabel(): string
     {
         return 'Historique des contrats de véhicules';

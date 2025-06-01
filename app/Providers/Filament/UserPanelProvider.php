@@ -72,19 +72,40 @@ class UserPanelProvider extends PanelProvider
                 }
                 
                 // Always add non-module specific items
-                $baseItems = [];
+                $baseItems = [
+                    NavigationItem::make('Dashboard')
+                        ->icon('heroicon-o-home')
+                        ->isActiveWhen(fn (): bool => request()->routeIs('filament.user.pages.dashboard'))
+                        ->url(route('filament.user.pages.dashboard'))
+                        ->sort(0), // Ensure Dashboard is always first
+                ];
                 
-                // Only show settings group for super users
                 $groups = [];
-                
+                $allowedModules = $this->getAllowedModules($user);
+
+                $moduleGroupMapping = [
+                    'gestion_de_flottes' => ['group' => 'Gestion de flotte', 'sort' => 1],
+                    'suivi_vehicles' => ['group' => 'Gestion de flotte', 'sort' => 1],
+                    'gestion_conducteur' => ['group' => 'Gestion de conducteurs', 'sort' => 2],
+                    'driver_management' => ['group' => 'Gestion de conducteurs', 'sort' => 2],
+                    'plannification_maintenance' => ['group' => 'Gestion des maintenances', 'sort' => 3],
+                    'maintenance_management' => ['group' => 'Gestion des maintenances', 'sort' => 3],
+                    'gestion_assurance' => ['group' => 'Gestion d\'assurances', 'sort' => 4],
+                    'insurance_management' => ['group' => 'Gestion d\'assurances', 'sort' => 4],
+                    'gestion_incidents' => ['group' => 'Gestion de sinistres', 'sort' => 5],
+                    'claims_management' => ['group' => 'Gestion de sinistres', 'sort' => 5],
+                ];
+
+                $definedGroups = [];
+
                 if ($user->is_super_user) {
-                    // For super users, get all navigation groups
-                    // We need to rebuild them from resources since we can't get existing navigation directly
+                    // For super users, get all navigation groups and sort them
                     $allResources = Filament::getResources();
                     $groupedResources = collect($allResources)->groupBy(function ($resource) {
                         return $resource::getNavigationGroup() ?: '';
                     });
-                    
+
+                    $tempGroups = [];
                     foreach ($groupedResources as $groupName => $resources) {
                         $items = [];
                         foreach ($resources as $resource) {
@@ -92,58 +113,59 @@ class UserPanelProvider extends PanelProvider
                         }
                         
                         if ($groupName) {
-                            $groups[] = NavigationGroup::make($groupName)
-                                ->items($items);
+                            // Determine sort order for super_user based on predefined mapping or a default
+                            $sortOrder = 100; // Default for groups not in mapping
+                            if ($groupName === 'Gestion de flotte') $sortOrder = 1;
+                            elseif ($groupName === 'Gestion de conducteurs') $sortOrder = 2;
+                            elseif ($groupName === 'Gestion des maintenances') $sortOrder = 3;
+                            elseif ($groupName === 'Gestion d\'assurances') $sortOrder = 4;
+                            elseif ($groupName === 'Gestion de sinistres') $sortOrder = 5;
+                            elseif ($groupName === 'Paramètres') $sortOrder = 6;
+                            
+                            $tempGroups[$groupName] = NavigationGroup::make($groupName)
+                                ->items($items)
+                                ->collapsible() // Make groups collapsible
+                                ->collapsed(true); // Default to expanded
+                            $definedGroups[$groupName] = $sortOrder; // Store sort order
                         } else {
                             $baseItems = array_merge($baseItems, $items);
                         }
                     }
-                    
-                    // Add dashboard item
-                    $baseItems[] = NavigationItem::make('Dashboard')
-                        ->icon('heroicon-o-home')
-                        ->isActiveWhen(fn (): bool => request()->routeIs('filament.user.pages.dashboard'))
-                        ->url(route('filament.user.pages.dashboard'));
+                    // Sort groups by their defined order
+                    uksort($tempGroups, function ($a, $b) use ($definedGroups) {
+                        return $definedGroups[$a] <=> $definedGroups[$b];
+                    });
+                    $groups = array_values($tempGroups);
+
                 } else {
                     // For regular users, filter navigation based on profile permissions
-                    $allowedModules = $this->getAllowedModules($user);
-                    
-                    // Module-specific navigation groups
-                    if (in_array('suivi_vehicles', $allowedModules) || 
-                        in_array('gestion_de_flottes', $allowedModules)) {
-                        $groups[] = NavigationGroup::make('Gestion de flotte')
-                            ->items($this->getResourceItemsByGroup('Gestion de flotte'));
+                    foreach ($moduleGroupMapping as $module => $details) {
+                        if (in_array($module, $allowedModules)) {
+                            if (!isset($definedGroups[$details['group']])) {
+                                $groups[] = NavigationGroup::make($details['group'])
+                                    ->items($this->getResourceItemsByGroup($details['group']))
+                                    ->collapsible() // Make groups collapsible
+                                    ->collapsed(false); // Default to expanded
+                                $definedGroups[$details['group']] = $details['sort'];
+                            }
+                        }
                     }
-                    
-                    if (in_array('driver_management', $allowedModules) || 
-                        in_array('gestion_conducteur', $allowedModules)) {
-                        $groups[] = NavigationGroup::make('Gestion de conducteurs')
-                            ->items($this->getResourceItemsByGroup('Gestion de conducteurs'));
-                    }
-                    
-                    if (in_array('maintenance_management', $allowedModules) || 
-                        in_array('plannification_maintenance', $allowedModules)) {
-                        $groups[] = NavigationGroup::make('Gestion des maintenances')
-                            ->items($this->getResourceItemsByGroup('Gestion des maintenances'));
-                    }
-
-                    if(in_array('gestion_assurance', $allowedModules) || 
-                        in_array('insurance_management', $allowedModules)) {
-                        $groups[] = NavigationGroup::make('Gestion des assurances')
-                            ->items($this->getResourceItemsByGroup('Gestion d\'assurances'));
+                    // Add Settings group if user has settings module permission
+                    if (in_array('settings_management', $allowedModules) || in_array('parametrage_general', $allowedModules)) {
+                         if (!isset($definedGroups['Paramètres'])) {
+                            $groups[] = NavigationGroup::make('Paramètres')
+                                ->items($this->getResourceItemsByGroup('Paramètres'))
+                                ->collapsible()
+                                ->collapsed(false);
+                            $definedGroups['Paramètres'] = 6;
+                         }
                     }
 
-                    if (in_array('gestion_incidents', $allowedModules) || 
-                        in_array('claims_management', $allowedModules)) {
-                        $groups[] = NavigationGroup::make('Gestion des sinistres')
-                            ->items($this->getResourceItemsByGroup('Gestion de sinistres'));
-                    }
 
-                    // Add dashboard item
-                    $baseItems[] = NavigationItem::make('Dashboard')
-                        ->icon('heroicon-o-home')
-                        ->isActiveWhen(fn (): bool => request()->routeIs('filament.user.pages.dashboard'))
-                        ->url(route('filament.user.pages.dashboard'));
+                    // Sort groups by their defined order
+                    usort($groups, function ($a, $b) use ($definedGroups) {
+                        return $definedGroups[$a->getLabel()] <=> $definedGroups[$b->getLabel()];
+                    });
                 }
                 
                 // Return the builder with filtered groups

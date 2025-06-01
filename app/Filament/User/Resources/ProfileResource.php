@@ -34,7 +34,7 @@ class ProfileResource extends Resource
     protected static ?string $model = Profile::class;
     protected static ?string $navigationGroup = 'Paramètres';
     protected static ?string $navigationIcon = 'heroicon-o-shield-check';
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
     protected static ?string $navigationLabel = 'Profiles';
 
     public static function form(Form $form): Form

@@ -21,7 +21,7 @@ class RemainderResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-currency-dollar';
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
     protected static ?string $navigationLabel = 'Reliquats';
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2;
 
     public static function getEloquentQuery(): Builder
     {

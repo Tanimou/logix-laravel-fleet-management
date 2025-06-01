@@ -24,7 +24,7 @@ class DriverAssignmentResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-key';
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
     protected static ?string $navigationLabel = 'Affectation de conducteurs';
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
     
     // Set this resource to be edit-only (no creation or deletion)
     public static function canCreate(): bool

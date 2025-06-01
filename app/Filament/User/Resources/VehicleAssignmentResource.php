@@ -26,7 +26,7 @@ class VehicleAssignmentResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-key';
     protected static ?string $navigationGroup = 'Gestion de flotte';
     protected static ?string $navigationLabel = 'Affectation de véhicules';
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 1;
     
     // Set this resource to be edit-only (no creation or deletion)
     public static function canCreate(): bool

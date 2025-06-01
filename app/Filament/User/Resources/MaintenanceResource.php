@@ -30,7 +30,7 @@ class MaintenanceResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-cog';
     protected static ?string $navigationGroup = 'Gestion des maintenances';
     protected static ?string $navigationLabel = 'Maintenances';
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 1;
         public static function getPluralModelLabel(): string
     {
         return 'Maintenances';
