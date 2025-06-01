@@ -127,6 +127,18 @@ class UserPanelProvider extends PanelProvider
                             ->items($this->getResourceItemsByGroup('Gestion des maintenances'));
                     }
 
+                    if(in_array('gestion_assurance', $allowedModules) || 
+                        in_array('insurance_management', $allowedModules)) {
+                        $groups[] = NavigationGroup::make('Gestion des assurances')
+                            ->items($this->getResourceItemsByGroup('Gestion d\'assurances'));
+                    }
+
+                    if (in_array('gestion_incidents', $allowedModules) || 
+                        in_array('claims_management', $allowedModules)) {
+                        $groups[] = NavigationGroup::make('Gestion des sinistres')
+                            ->items($this->getResourceItemsByGroup('Gestion de sinistres'));
+                    }
+
                     // Add dashboard item
                     $baseItems[] = NavigationItem::make('Dashboard')
                         ->icon('heroicon-o-home')
