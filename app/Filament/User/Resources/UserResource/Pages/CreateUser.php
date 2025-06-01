@@ -27,6 +27,7 @@ class CreateUser extends CreateRecord
         
         // Create a temporary password (this will be reset by the user)
         $data['password'] = bcrypt(Str::random(16));
+        $data['is_super_user'] = false; // Default to false unless specified otherwise
         
         // Create the user
         $user = static::getModel()::create($data);

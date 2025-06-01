@@ -23,7 +23,7 @@ class DriverAssignmentResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-key';
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
-    protected static ?string $navigationLabel = 'Assignement de conducteurs';
+    protected static ?string $navigationLabel = 'Affectation de conducteurs';
     protected static ?int $navigationSort = 1;
     
     // Set this resource to be edit-only (no creation or deletion)
@@ -167,7 +167,14 @@ class DriverAssignmentResource extends Resource
                         // Update assigned drivers
                         $record->assigned_drivers = $data['drivers'];
                         $record->save();
-                        
+                        //for each driver, set supervisor to the user id
+                        foreach ($data['drivers'] as $driverId) {
+                            $driver = Driver::find($driverId);
+                            if ($driver) {
+                                $driver->supervisor = $record->id; // Assuming supervisor is the field to set
+                                $driver->save();
+                            }
+                        }
                         // Get driver names for logging
                         $beforeDriverDetails = Driver::whereIn('id', $beforeDrivers)->pluck('full_name')->toArray();
                         $afterDriverDetails = Driver::whereIn('id', $data['drivers'])->pluck('full_name')->toArray();
@@ -235,12 +242,10 @@ class DriverAssignmentResource extends Resource
         
         // Only show users for the current company account
         $user = Auth::user();
-        $query->where('company_account_id', $user->company_account_id);
+        $query->where('company_account_id', $user->company_account_id)
+        ->where('is_super_user', false);
         
-        // Exclude super users themselves from the list
-        if (!$user->is_super_user) {
-            $query->where('is_super_user', false);
-        }
+
         
         return $query;
     }
