@@ -64,6 +64,15 @@ class InsurancePolicy extends BaseModel implements AuditableContract
     }
     /* Boot function to handle model events
      */
+    /**
+     * Get the vehicles that belong to this insurance policy.
+     * This is a many-to-many relationship through the insurancepolicyvehicle table.
+     */
+    public function vehicles()
+    {
+        return $this->belongsToMany(Vehicle::class, 'insurancepolicyvehicle', 'insurance_policy_id', 'vehicle_id');
+    }
+
     protected static function boot()
     {
         parent::boot();

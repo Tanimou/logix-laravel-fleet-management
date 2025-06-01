@@ -154,7 +154,8 @@ class InsurancePolicyResource extends Resource
                                     ->searchable()
                                     ->helperText('Sélectionnez les véhicules assignés à ce contrat d\'assurance')
                                     ->options(
-                                        Vehicle::orderBy('plate_number')
+                                        Vehicle::where('company_account_id', Auth::user()->company_account_id)
+                                            ->orderBy('plate_number')
                                             ->pluck('plate_number', 'id')
                                             ->toArray()
                                     )
@@ -295,9 +296,15 @@ class InsurancePolicyResource extends Resource
         // If not a super user, only show vehicles assigned to the user through their profile
         if (!$user->is_super_user) {
             // Get vehicle IDs from user's profile
-            $profileVehicles = $user->profile?->vehicles ?? [];
-            $vehicleIds = $profileVehicles->pluck('id')->toArray();
-            // filter the query to include only insurance policies that have insurance policy vehicles that have vehicle ids in the user's profile vehicles
+            $vehicleIds = $user->profile?->vehicles ?? [];
+            
+            // If there are no vehicles assigned, return an empty query
+            if (empty($vehicleIds)) {
+                $query->whereRaw('1 = 0'); // This ensures no results
+                return $query;
+            }
+
+            // Filter the query to include only insurance policies that have insurance policy vehicles with vehicle IDs in the user's profile
             $query = $query->whereHas('vehicles', function (Builder $query) use ($vehicleIds) {
                 $query->whereIn('vehicle_id', $vehicleIds);
             });
