@@ -65,12 +65,6 @@ class UserResource extends Resource
                                 
                             Grid::make(2)
                                 ->schema([
-                                    TextInput::make('username')
-                                        ->label('Nom utilisateur')
-                                        ->unique(ignoreRecord: true)
-                                        ->required()
-                                        ->maxLength(255),
-                                        
                                     TextInput::make('email')
                                         ->label('Email')
                                         ->email()
@@ -84,7 +78,8 @@ class UserResource extends Resource
                                                     'password_reset_token' => $token
                                                 ]);
                                                 $record->notify(new SetupPasswordNotification($token));
-                                                
+                                                //update the username to match the new email
+                                                $record->update(['username' => $state]);
                                                 Notification::make()
                                                     ->title('Password reset email sent')
                                                     ->body('An email has been sent to ' . $state . ' to set up their password.')

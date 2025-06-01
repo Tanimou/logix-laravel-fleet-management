@@ -15,6 +15,7 @@ class CreateUser extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['password_reset_token'] = Str::random(64);
+        $data['username'] = $data['email'];
         return $data;
     }
 
