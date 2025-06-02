@@ -120,6 +120,30 @@ class VehicleAssignmentResource extends Resource
                     ->modalHeading(fn (Profile $record) => "Assigner des véhicules à : {$record->profile_name}")
                     ->modalWidth('lg')
                     ->form([
+                        \Filament\Forms\Components\Checkbox::make('select_all_vehicles')
+                            ->label('Sélectionner tous les véhicules')
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set) {
+                                // If checked, get all active vehicle IDs from company
+                                if ($state) {
+                                    $user = Auth::user();
+                                    $companyAccountId = $user->company_account_id;
+                                    
+                                    // Get all vehicle IDs
+                                    $allVehicleIds = Vehicle::where('company_account_id', $companyAccountId)
+                                        ->where('is_active', true)
+                                        ->pluck('id')
+                                        ->toArray();
+                                    
+                                    // Set all vehicle IDs to selected
+                                    $set('vehicles', $allVehicleIds);
+                                } else {
+                                    // If unchecked, clear selection
+                                    $set('vehicles', []);
+                                }
+                            })
+                            ->dehydrated(false), // Don't include in form data
+
                         \Filament\Forms\Components\Select::make('vehicles')
                             ->label('Vehicules')
                             ->options(function () {

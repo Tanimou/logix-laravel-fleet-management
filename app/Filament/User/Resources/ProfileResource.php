@@ -19,6 +19,7 @@ use Filament\Forms\Components\{
     Hidden,
     Select,
     Tabs,
+    Checkbox,
 };
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -158,20 +159,37 @@ class ProfileResource extends Resource
                         ->schema([
                             Section::make('Véhicules assignés')
                                 ->schema([
+                                    Checkbox::make('select_all_vehicles')
+                                        ->label('Sélectionner tous les véhicules')
+                                        ->live()
+                                        ->afterStateUpdated(function ($state, callable $set) {
+                                            if ($state) {
+                                                // If checked, get all vehicle IDs
+                                                $allVehicleIds = Vehicle::where('company_account_id', Auth::user()->company_account_id)
+                                                    ->where('is_active', true)
+                                                    ->pluck('id')
+                                                    ->toArray();
+                                                
+                                                $set('vehicles', $allVehicleIds);
+                                            } else {
+                                                // If unchecked, clear selection
+                                                $set('vehicles', []);
+                                            }
+                                        })
+                                        ->dehydrated(false), // Don't save this field to the database
+                                        
                                     Select::make('vehicles')
                                         ->label('Véhicules')
                                         ->multiple()
                                         ->searchable()
-                                        ->label('Véhicules assignés')
                                         ->helperText('Sélectionnez les véhicules assignés à ce profil')
                                         ->options(
-                                        Vehicle::orderBy('plate_number')
-                                            ->where('company_account_id', Auth::user()->company_account_id)
-                                            ->where('is_active', true)
-                                            ->pluck('plate_number', 'id')
-                                            ->toArray()
-                                    )
-                                        ->required(),
+                                            Vehicle::orderBy('plate_number')
+                                                ->where('company_account_id', Auth::user()->company_account_id)
+                                                ->where('is_active', true)
+                                                ->pluck('plate_number', 'id')
+                                                ->toArray()
+                                        ),
                                 ]),
                         ]),
                 ])->columnSpanFull(),

@@ -110,6 +110,30 @@ class DriverAssignmentResource extends Resource
                     ->modalHeading(fn (User $record) => "Assigner des conducteurs à : {$record->full_name}")
                     ->modalWidth('lg')
                     ->form([
+                        \Filament\Forms\Components\Checkbox::make('select_all_drivers')
+                            ->label('Sélectionner tous les conducteurs')
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set) {
+                                // If checked, get all active driver IDs from company
+                                if ($state) {
+                                    $user = Auth::user();
+                                    $companyAccountId = $user->company_account_id;
+                                    
+                                    // Get all driver IDs
+                                    $allDriverIds = Driver::where('company_account_id', $companyAccountId)
+                                        ->where('is_active', true)
+                                        ->pluck('id')
+                                        ->toArray();
+                                    
+                                    // Set all driver IDs to selected
+                                    $set('drivers', $allDriverIds);
+                                } else {
+                                    // If unchecked, clear selection
+                                    $set('drivers', []);
+                                }
+                            })
+                            ->dehydrated(false), // Don't include in form data
+                            
                         \Filament\Forms\Components\Select::make('drivers')
                             ->label('Conducteurs')
                             ->options(function () {
