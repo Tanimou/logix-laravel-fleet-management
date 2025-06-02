@@ -15,6 +15,7 @@ use Filament\Navigation\NavigationBuilder;
 use App\Filament\User\Widgets\CompanyInfoWidget;
 use App\Filament\User\Pages\Dashboard;
 use App\Filament\User\Widgets\DashboardStatsWidget;
+use App\Filament\User\Widgets\PaymentTrendsChartWidget;
 use Illuminate\Support\Facades\Auth;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -61,6 +62,7 @@ class UserPanelProvider extends PanelProvider
                 Widgets\AccountWidget::class,
                 CompanyInfoWidget::class,
                 DashboardStatsWidget::class,
+                PaymentTrendsChartWidget::class,
             ])
             // Configure navigation based on user permissions
             ->navigation(function (NavigationBuilder $builder): NavigationBuilder {
