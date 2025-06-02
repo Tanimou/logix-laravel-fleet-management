@@ -93,6 +93,13 @@ class CreateCompanyAccountSettings extends CreateRecord
             ];
         }
         
+        // Store vehicle blocking settings
+        if (!empty($data['vehicle_blocking_enabled'])) {
+            $settings['vehicle_blocking'] = [
+                'enabled' => (bool)($data['vehicle_blocking_enabled'] ?? false),
+            ];
+        }
+        
         // Set the settings on the data
         $data['settings'] = $settings;
         
@@ -104,7 +111,8 @@ class CreateCompanyAccountSettings extends CreateRecord
             !empty($settings['wave_params']) ||
             !empty($settings['driver_remainder_max']) ||
             !empty($settings['speed_limit_setting']) ||
-            !empty($settings['trip_settings']);
+            !empty($settings['trip_settings']) ||
+            !empty($settings['vehicle_blocking']);
 
             
         if (!$hasServices) {

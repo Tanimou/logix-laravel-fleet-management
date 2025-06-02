@@ -10,6 +10,7 @@ use App\Models\VehicleBrand;
 use App\Models\VehicleModel;
 use App\Models\VehicleOwner;
 use App\Models\VehicleType;
+use App\Services\VehicleBlockingService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Grid;
@@ -18,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Tabs;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Columns\IconColumn;
@@ -209,12 +211,28 @@ class VehicleResource extends Resource
                 TextColumn::make('status')
                     ->label('Statut')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'Disponible' => 'success',
-                        'inactif' => 'danger',
-                        'maintenance' => 'warning',
-                        'En service' => 'info',
-                        default => 'gray',
+                    ->formatStateUsing(function ($record) {
+                        $service = app(VehicleBlockingService::class);
+                        // Show "Bloqué" if vehicle is blocked
+                        if ($service->isVehicleBlockingEnabled() && $service->isVehicleBlocked($record)) {
+                            return 'Bloqué';
+                        }
+                        return $record->status;
+                    })
+                    ->color(function ($record) {
+                        $service = app(VehicleBlockingService::class);
+                        // Red color for blocked vehicles
+                        if ($service->isVehicleBlockingEnabled() && $service->isVehicleBlocked($record)) {
+                            return 'danger';
+                        }
+                        
+                        return match ($record->status) {
+                            'Disponible' => 'success',
+                            'inactif' => 'danger',
+                            'maintenance' => 'warning',
+                            'En service' => 'info',
+                            default => 'gray',
+                        };
                     }),
                 
                 IconColumn::make('is_active')
@@ -235,11 +253,76 @@ class VehicleResource extends Resource
                         'Inactif' => 'Inactif',
                         'Maintenance' => 'Maintenance',
                         'En service' => 'En service',
-                        ])
+                    ]),
+                    
+                SelectFilter::make('vehicle_state')
+                    ->label('État du véhicule')
+                    ->options([
+                        'available' => 'Disponible',
+                        'in_use' => 'En utilisation',
+                        'maintenance' => 'En maintenance',
+                        'blocked' => 'Bloqué',
                     ])
+                    ->visible(function () {
+                        $service = app(VehicleBlockingService::class);
+                        return $service->isVehicleBlockingEnabled() && $service->userCanBlockVehicles();
+                    }),
+                ])
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\ViewAction::make(),
+                
+                // Block vehicle action
+                Tables\Actions\Action::make('blockVehicle')
+                    ->label('Bloquer véhicule')
+                    ->icon('heroicon-o-lock-closed')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Bloquer le véhicule')
+                    ->modalDescription('Êtes-vous sûr de vouloir bloquer ce véhicule? Il ne pourra plus être assigné à des conducteurs ou des trajets.')
+                    ->modalSubmitActionLabel('Oui, bloquer ce véhicule')
+                    ->action(function ($record) {
+                        $service = app(VehicleBlockingService::class);
+                        
+                        if ($service->blockVehicle($record)) {
+                            Notification::make()
+                                ->title('Véhicule bloqué avec succès')
+                                ->success()
+                                ->send();
+                        }
+                    })
+                    ->visible(function ($record) {
+                        $service = app(VehicleBlockingService::class);
+                        return $service->isVehicleBlockingEnabled() && 
+                               !$service->isVehicleBlocked($record) &&
+                               $service->userCanBlockVehicles();
+                    }),
+                    
+                // Unblock vehicle action
+                Tables\Actions\Action::make('unblockVehicle')
+                    ->label('Débloquer véhicule')
+                    ->icon('heroicon-o-lock-open')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Débloquer le véhicule')
+                    ->modalDescription('Êtes-vous sûr de vouloir débloquer ce véhicule?')
+                    ->modalSubmitActionLabel('Oui, débloquer ce véhicule')
+                    ->action(function ($record) {
+                        $service = app(VehicleBlockingService::class);
+                        
+                        if ($service->unblockVehicle($record)) {
+                            Notification::make()
+                                ->title('Véhicule débloqué avec succès')
+                                ->success()
+                                ->send();
+                        }
+                    })
+                    ->visible(function ($record) {
+                        $service = app(VehicleBlockingService::class);
+                        return $service->isVehicleBlockingEnabled() && 
+                               $service->isVehicleBlocked($record) &&
+                               $service->userCanBlockVehicles();
+                    }),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -254,6 +337,62 @@ class VehicleResource extends Resource
                         ->icon('heroicon-o-wrench')
                         ->color('warning')
                         ->action(fn (Builder $query) => $query->update(['status' => 'maintenance'])),
+                        
+                    // Block multiple vehicles
+                    Tables\Actions\BulkAction::make('blockVehicles')
+                        ->label('Bloquer les véhicules')
+                        ->icon('heroicon-o-lock-closed')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Bloquer les véhicules sélectionnés')
+                        ->modalDescription('Êtes-vous sûr de vouloir bloquer tous les véhicules sélectionnés? Ils ne pourront plus être assignés à des conducteurs ou des trajets.')
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            $service = app(VehicleBlockingService::class);
+                            $successCount = 0;
+                            
+                            foreach ($records as $vehicle) {
+                                if ($service->blockVehicle($vehicle)) {
+                                    $successCount++;
+                                }
+                            }
+                            
+                            Notification::make()
+                                ->title("{$successCount} véhicules ont été bloqués avec succès")
+                                ->success()
+                                ->send();
+                        })
+                        ->visible(function () {
+                            $service = app(VehicleBlockingService::class);
+                            return $service->isVehicleBlockingEnabled() && $service->userCanBlockVehicles();
+                        }),
+                        
+                    // Unblock multiple vehicles
+                    Tables\Actions\BulkAction::make('unblockVehicles')
+                        ->label('Débloquer les véhicules')
+                        ->icon('heroicon-o-lock-open')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Débloquer les véhicules sélectionnés')
+                        ->modalDescription('Êtes-vous sûr de vouloir débloquer tous les véhicules sélectionnés?')
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            $service = app(VehicleBlockingService::class);
+                            $successCount = 0;
+                            
+                            foreach ($records as $vehicle) {
+                                if ($service->unblockVehicle($vehicle)) {
+                                    $successCount++;
+                                }
+                            }
+                            
+                            Notification::make()
+                                ->title("{$successCount} véhicules ont été débloqués avec succès")
+                                ->success()
+                                ->send();
+                        })
+                        ->visible(function () {
+                            $service = app(VehicleBlockingService::class);
+                            return $service->isVehicleBlockingEnabled() && $service->userCanBlockVehicles();
+                        }),
                 ]),
             ]);
     }

@@ -154,6 +154,17 @@ class CompanyAccountSettingsResource extends Resource
                         ->default(false)
                         ->helperText('Active ou désactive la configuration des paramètres de trajet dans le panneau utilisateur'),
                 ]),
+                
+            // 9) Vehicle Blocking settings - ADMIN MODE: ONLY ACTIVATION TOGGLE
+            Section::make('Blocage de véhicule')
+                ->description('Activation de la fonctionnalité de blocage de véhicule')
+                ->collapsible()
+                ->schema([
+                    Toggle::make('vehicle_blocking_enabled')
+                        ->label('Activer le blocage de véhicule')
+                        ->default(false)
+                        ->helperText('Active ou désactive la possibilité de bloquer les véhicules dans le panneau utilisateur'),
+                ]),
         ]);
     }
 
@@ -220,6 +231,12 @@ class CompanyAccountSettingsResource extends Resource
         $tripSettings = $parseJson($settings['trip_settings'] ?? null);
         if (is_array($tripSettings)) {
             $data['trip_settings_enabled'] = isset($tripSettings['enabled']) ? $tripSettings['enabled'] : false;
+        }
+        
+        // 8. Handle vehicle blocking settings - ADMIN MODE: ONLY CHECK ACTIVATION
+        $vehicleBlockingSettings = $parseJson($settings['vehicle_blocking'] ?? null);
+        if (is_array($vehicleBlockingSettings)) {
+            $data['vehicle_blocking_enabled'] = isset($vehicleBlockingSettings['enabled']) ? $vehicleBlockingSettings['enabled'] : false;
         }
         
         Log::info('Form data prepared:', ['data' => $data]);
@@ -297,7 +314,13 @@ class CompanyAccountSettingsResource extends Resource
                             $services[] = 'Trajet';
                         }
                         
-                        return !empty($services) 
+                        // Check vehicle blocking enabled
+                        $vehicleBlockingSettings = $parseJson($settings['vehicle_blocking'] ?? null);
+                        if (is_array($vehicleBlockingSettings) && !empty($vehicleBlockingSettings['enabled'])) {
+                            $services[] = 'Blocage véhicule';
+                        }
+                        
+                        return !empty($services)
                             ? '<div class="flex flex-wrap gap-1">' . implode('</span> <span class="bg-primary-500 text-white px-2 py-1 rounded-full text-xs font-medium">', $services) . '</div>'
                             : '<span class="text-gray-500">Aucun paramètre activé</span>';
                     })

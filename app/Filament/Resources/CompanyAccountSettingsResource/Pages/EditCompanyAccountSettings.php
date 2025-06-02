@@ -100,6 +100,12 @@ class EditCompanyAccountSettings extends EditRecord
         $existingTrip['enabled'] = (bool)($data['trip_settings_enabled'] ?? false);
         $settings['trip_settings'] = $existingTrip;
 
+        // Update vehicle blocking settings
+        $existingVehicleBlocking = $settings['vehicle_blocking'] ?? [];
+        if (!is_array($existingVehicleBlocking)) $existingVehicleBlocking = [];
+        $existingVehicleBlocking['enabled'] = (bool)($data['vehicle_blocking_enabled'] ?? false);
+        $settings['vehicle_blocking'] = $existingVehicleBlocking;
+
         // Set the settings on the data
         $data['settings'] = $settings;
         
