@@ -85,7 +85,8 @@ class DriverResource extends Resource
                             ->schema([
                                 Forms\Components\TextInput::make('pc_number')
                                     ->label('License Number')
-                                    ->maxLength(255),
+                                    ->maxLength(255)
+                                    ->required(),
                                 Forms\Components\TextInput::make('pc_category')
                                     ->label('License Category')
                                     ->maxLength(255),
@@ -105,17 +106,7 @@ class DriverResource extends Resource
                                     ->maxSize(5120),
                             ]),
                             
-                        Forms\Components\Tabs\Tab::make('Location')
-                            ->schema([
-                                Forms\Components\TextInput::make('lat')
-                                    ->label('Latitude')
-                                    ->numeric()
-                                    ->step('0.000001'),
-                                Forms\Components\TextInput::make('long')
-                                    ->label('Longitude')
-                                    ->numeric()
-                                    ->step('0.000001'),
-                            ]),
+                        
                     ])
                     ->columnSpan('full'),
             ]);
