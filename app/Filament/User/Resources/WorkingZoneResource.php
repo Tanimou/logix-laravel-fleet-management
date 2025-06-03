@@ -54,10 +54,12 @@ class WorkingZoneResource extends Resource
                                             ->where('company_account_id', Auth::user()->company_account_id);
                                     }),
 
-                                Geocomplete::make('location')
+                                Geocomplete::make('address')
                                     ->label('Adresse')
                                     ->required()
                                     ->maxLength(255)
+                                    ->default('')                  // ← NEW: never null
+                                    ->geocodeOnLoad(true)
                                     ->placeholder('Adresse de la zone de travail')
                                     ->helperText('Tapez une adresse pour localiser automatiquement sur la carte')
                                     ->countries(['CI']) // Restrict to Côte d'Ivoire
@@ -67,7 +69,7 @@ class WorkingZoneResource extends Resource
                                         'state' => '%A1',
                                         'country' => '%C',
                                     ])
-                                    ->updateLatLng('latitude', 'longitude'),
+                                    ->updateLatLng(true),
                             ]),
                     ])
                     ->columnSpan(2),
@@ -75,27 +77,27 @@ class WorkingZoneResource extends Resource
                 Section::make('Localisation GPS')
                     ->description('Définissez la position et le périmètre de la zone de travail')
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(1)
                             ->schema([
-                                TextInput::make('latitude')
-                                    ->label('Latitude')
-                                    ->required()
-                                    ->numeric()
-                                    ->step(0.0000001)
-                                    ->default(5.354)
-                                    ->placeholder('5.354')
-                                    ->rules(['min:-90', 'max:90'])
-                                    ->reactive(),
+                                // TextInput::make('latitude')
+                                //     ->label('Latitude')
+                                //     ->required()
+                                //     ->numeric()
+                                //     ->step(0.0000001)
+                                //     ->default(5.354)
+                                //     ->placeholder('5.354')
+                                //     ->rules(['min:-90', 'max:90'])
+                                //     ->reactive(),
 
-                                TextInput::make('longitude')
-                                    ->label('Longitude')
-                                    ->required()
-                                    ->numeric()
-                                    ->step(0.0000001)
-                                    ->default(-4.001)
-                                    ->placeholder('-4.001')
-                                    ->rules(['min:-180', 'max:180'])
-                                    ->reactive(),
+                                // TextInput::make('longitude')
+                                //     ->label('Longitude')
+                                //     ->required()
+                                //     ->numeric()
+                                //     ->step(0.0000001)
+                                //     ->default(-4.001)
+                                //     ->placeholder('-4.001')
+                                //     ->rules(['min:-180', 'max:180'])
+                                //     ->reactive(),
 
                                 TextInput::make('radius')
                                     ->label('Rayon (mètres)')
@@ -132,20 +134,12 @@ class WorkingZoneResource extends Resource
                             ])
                             ->defaultLocation([5.354, -4.001]) // Default to Abidjan coordinates
                             ->reactive()
+                            ->draggable()
                             ->columnSpanFull()
                             ->extraAttributes([
-                                'class' => 'filament-google-maps-field',
+                                'class' => 'filament-google-maps-field working-zone-map',
                             ])
-                            //->zoom(fn ($get) => $get('radius') ? max(12, 22 - log10($get('radius'))) : 16)
-                            ->dehydrated(false) // Don't save this field to database
-                            ->afterStateHydrated(function (Map $component, $state, $record) {
-                                if ($record && $record->latitude && $record->longitude) {
-                                    $component->state([
-                                        'lat' => (float) $record->latitude,
-                                        'lng' => (float) $record->longitude,
-                                    ]);
-                                }
-                            })
+
                     ])
                     ->columnSpan(2),
 

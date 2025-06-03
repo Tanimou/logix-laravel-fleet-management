@@ -55,24 +55,23 @@ class ParkingZoneResource extends Resource
                                     ->placeholder('Ex: Zone Centre Ville')
                                     ->helperText('Nom descriptif de la zone de stationnement'),
 
-                                Geocomplete::make('location')
+                                    Geocomplete::make('address')
                                     ->label('Adresse')
                                     ->required()
-                                    //->default(fn () => ['lat' => 5.354, 'lng' => -4.001])
-
-                                    ->isLocation(true)
+                                    ->default('')                  // ← NEW: never null
                                     ->geocodeOnLoad(true)
                                     ->maxLength(500)
-                                    ->placeholder('Ex: Rue de la Paix, Abidjan')
-                                    ->helperText('Tapez une adresse pour localiser automatiquement sur la carte')
-                                    ->countries(['CI']) // Restrict to Côte d'Ivoire
+                                    ->placeholder('Ex : Rue de la Paix, Abidjan')
+                                    ->helperText('Tapez une adresse pour localiser la zone')
+                                    ->countries(['CI'])
                                     ->reverseGeocode([
-                                        'city' => '%L',
-                                        'zip' => '%z',
-                                        'state' => '%A1',
+                                        'city'    => '%L',
+                                        'zip'     => '%z',
+                                        'state'   => '%A1',
                                         'country' => '%C',
                                     ])
-                                    ->updateLatLng(true),
+                                    ->updateLatLng(true),          // fills latitude & longitude
+                                
                             ]),
                     ])
                     ->columnSpan(2),
@@ -80,38 +79,38 @@ class ParkingZoneResource extends Resource
                 Section::make('Localisation GPS')
                     ->description('Définissez la position et le périmètre de la zone')
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(1)
                             ->schema([
-                                TextInput::make('latitude')
-                                    ->label('Latitude')
-                                    ->numeric()
-                                    ->reactive()
-                                    //->default(5.354)
-                                    ->placeholder('5.354')
-                                    ->rules(['min:-90', 'max:90'])
-                                    ->helperText('Coordonnées GPS: latitude (ex: 5.354)')
-                                    ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                                        $set('location', [
-                                            'lat' => floatVal($state),
-                                            'lng' => floatVal($get('longitude')),
-                                        ]);
-                                    })
-                                    ->lazy(), // important to use lazy, to avoid updates as you type
-                                TextInput::make('longitude')
-                                    ->label('Longitude')
-                                    ->numeric()
-                                    ->reactive()
-                                    //->default(-4.001)
-                                    ->placeholder('-4.001')
-                                    ->rules(['min:-180', 'max:180'])
-                                    ->helperText('Coordonnées GPS: longitude (ex: -4.001)')
-                                    ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                                        $set('location', [
-                                            'lat' => floatVal($get('latitude')),
-                                            'lng' => floatVal($state),
-                                        ]);
-                                    })
-                                    ->lazy(), // important to use lazy, to avoid updates as you type
+                                // TextInput::make('latitude')
+                                //     ->label('Latitude')
+                                //     ->numeric()
+                                // //    ->reactive()
+                                //     //->default(5.354)
+                                //     ->placeholder('5.354')
+                                //     ->rules(['min:-90', 'max:90'])
+                                //     ->helperText('Coordonnées GPS: latitude (ex: 5.354)')
+                                //     ->afterStateUpdated(function ($state, callable $get, callable $set) {
+                                //         $set('address', [
+                                //             'lat' => floatVal($state),
+                                //             'lng' => floatVal($get('longitude')),
+                                //         ]);
+                                //     })
+                                //     ->lazy(), // important to use lazy, to avoid updates as you type
+                                // TextInput::make('longitude')
+                                //     ->label('Longitude')
+                                //     ->numeric()
+                                // //    ->reactive()
+                                //     //->default(-4.001)
+                                //     ->placeholder('-4.001')
+                                //     ->rules(['min:-180', 'max:180'])
+                                //     ->helperText('Coordonnées GPS: longitude (ex: -4.001)')
+                                //     ->afterStateUpdated(function ($state, callable $get, callable $set) {
+                                //         $set('location', [
+                                //             'lat' => floatVal($get('latitude')),
+                                //             'lng' => floatVal($state),
+                                //         ]);
+                                //     })
+                                //     ->lazy(), // important to use lazy, to avoid updates as you type
 
                                 TextInput::make('radius')
                                     ->label('Rayon (mètres)')
@@ -128,8 +127,6 @@ class ParkingZoneResource extends Resource
                         
                         Map::make('location')
                             ->label('Carte Interactive')
-                            //->latAttribute('latitude')     // NEW: column to read/write for latitude
-                            //->lngAttribute('longitude') 
                             ->mapControls([
                                 'mapTypeControl'    => true,
                                 'scaleControl'      => true,
@@ -141,7 +138,7 @@ class ParkingZoneResource extends Resource
                             ])
                             ->height(fn ($get) => '400px')
                             ->defaultZoom(15)
-                            ->autocomplete('location')
+                            ->autocomplete('address')
                             ->autocompleteReverse(true)
                             ->reverseGeocode([
                                 'street' => '%n %S',
@@ -149,12 +146,11 @@ class ParkingZoneResource extends Resource
                                 'state' => '%A1',
                                 'zip' => '%z',
                             ])
-                        //    ->defaultLocation([5.354, -4.001]) // Default to Abidjan coordinates
                             ->reactive()
                             ->draggable()
                             ->columnSpanFull()
                             ->extraAttributes([
-                                'class' => 'filament-google-maps-field',
+                                'class' => 'filament-google-maps-field parking-zone-map',
                             ])
 
                     ])
@@ -188,7 +184,7 @@ class ParkingZoneResource extends Resource
                     ->default('parking'),
             ])
             ->columns(2);
-    }
+    }//5.4061066 -3.9887994
 
     public static function table(Table $table): Table
     {

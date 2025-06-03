@@ -13,6 +13,15 @@ class WorkingZone extends Zone
      * The table associated with the model.
      */
     protected $table = 'zones';
+
+    protected $casts = [
+        'latitude'  => 'float',
+        'longitude' => 'float',
+
+        // even though it's “virtual”, casting tells Eloquent it must be an array
+        'location'  => 'array',
+    ];
+
     protected $fillable = [
         'company_account_id',
         'name',
@@ -70,17 +79,23 @@ class WorkingZone extends Zone
         return [
             "lat" => (float)$this->latitude,
             "lng" => (float)$this->longitude,
+            'formatted_address' => $this->address,
         ];
     }
-    public function setLocationAttribute(?array $location): void
+    public function setLocationAttribute($value): void
     {
-        if (is_array($location))
-        {
-            $this->attributes['latitude'] = $location['lat'];
-            $this->attributes['longitude'] = $location['lng'];
-            unset($this->attributes['location']);
+        if (! is_array($value)) {
+            return;                          // guard against bad payloads
+        }
+
+        $this->attributes['latitude']  = $value['lat'] ?? null;
+        $this->attributes['longitude'] = $value['lng'] ?? null;
+
+        if (array_key_exists('formatted_address', $value)) {
+            $this->attributes['address'] = $value['formatted_address'];
         }
     }
+    
     public static function getLatLngAttributes(): array
     {
         return [
