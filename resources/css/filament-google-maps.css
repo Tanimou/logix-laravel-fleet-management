@@ -1,0 +1,36 @@
+/* Custom styling for Google Maps in Filament forms */
+.filament-google-maps-field {
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+}
+
+.filament-google-maps-field .gm-style {
+    border-radius: 8px;
+}
+
+.filament-google-maps-field .gm-style-iw {
+    border-radius: 4px;
+}
+
+/* Ensure map is responsive */
+.filament-google-maps-field > div {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+/* Custom marker styling for zones */
+.zone-marker {
+    background-color: #3b82f6;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.parking-zone-marker {
+    background-color: #10b981;
+}
+
+.working-zone-marker {
+    background-color: #f59e0b;
+}

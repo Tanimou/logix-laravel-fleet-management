@@ -20,6 +20,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Section;
+use Cheesegrits\FilamentGoogleMaps\Fields\Map;
+use Cheesegrits\FilamentGoogleMaps\Fields\Geocomplete;
 
 class WorkingZoneResource extends Resource
 {
@@ -52,10 +54,20 @@ class WorkingZoneResource extends Resource
                                             ->where('company_account_id', Auth::user()->company_account_id);
                                     }),
 
-                                TextInput::make('address')
+                                Geocomplete::make('location')
                                     ->label('Adresse')
+                                    ->required()
                                     ->maxLength(255)
-                                    ->placeholder('Adresse de la zone de travail'),
+                                    ->placeholder('Adresse de la zone de travail')
+                                    ->helperText('Tapez une adresse pour localiser automatiquement sur la carte')
+                                    ->countries(['CI']) // Restrict to Côte d'Ivoire
+                                    ->reverseGeocode([
+                                        'city' => '%L',
+                                        'zip' => '%z',
+                                        'state' => '%A1',
+                                        'country' => '%C',
+                                    ])
+                                    ->updateLatLng('latitude', 'longitude'),
                             ]),
                     ])
                     ->columnSpan(2),
@@ -72,7 +84,8 @@ class WorkingZoneResource extends Resource
                                     ->step(0.0000001)
                                     ->default(5.354)
                                     ->placeholder('5.354')
-                                    ->rules(['min:-90', 'max:90']),
+                                    ->rules(['min:-90', 'max:90'])
+                                    ->reactive(),
 
                                 TextInput::make('longitude')
                                     ->label('Longitude')
@@ -81,7 +94,8 @@ class WorkingZoneResource extends Resource
                                     ->step(0.0000001)
                                     ->default(-4.001)
                                     ->placeholder('-4.001')
-                                    ->rules(['min:-180', 'max:180']),
+                                    ->rules(['min:-180', 'max:180'])
+                                    ->reactive(),
 
                                 TextInput::make('radius')
                                     ->label('Rayon (mètres)')
@@ -91,8 +105,47 @@ class WorkingZoneResource extends Resource
                                     ->default(500)
                                     ->minValue(1)
                                     ->maxValue(50000)
-                                    ->placeholder('500'),
+                                    ->placeholder('500')
+                                    ->reactive(),
                             ]),
+                        
+                        Map::make('location')
+                            ->label('Carte Interactive')
+                            ->mapControls([
+                                'mapTypeControl'    => true,
+                                'scaleControl'      => true,
+                                'streetViewControl' => true,
+                                'rotateControl'     => true,
+                                'fullscreenControl' => true,
+                                'searchBoxControl'  => false,
+                                'zoomControl'       => true,
+                            ])
+                            ->height(fn ($get) => '400px')
+                            ->defaultZoom(16) // Slightly higher zoom for working zones
+                            ->autocomplete('address')
+                            ->autocompleteReverse(true)
+                            ->reverseGeocode([
+                                'street' => '%n %S',
+                                'city' => '%L',
+                                'state' => '%A1',
+                                'zip' => '%z',
+                            ])
+                            ->defaultLocation([5.354, -4.001]) // Default to Abidjan coordinates
+                            ->reactive()
+                            ->columnSpanFull()
+                            ->extraAttributes([
+                                'class' => 'filament-google-maps-field',
+                            ])
+                            //->zoom(fn ($get) => $get('radius') ? max(12, 22 - log10($get('radius'))) : 16)
+                            ->dehydrated(false) // Don't save this field to database
+                            ->afterStateHydrated(function (Map $component, $state, $record) {
+                                if ($record && $record->latitude && $record->longitude) {
+                                    $component->state([
+                                        'lat' => (float) $record->latitude,
+                                        'lng' => (float) $record->longitude,
+                                    ]);
+                                }
+                            })
                     ])
                     ->columnSpan(2),
 

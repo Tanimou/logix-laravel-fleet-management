@@ -20,6 +20,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Section;
+use Cheesegrits\FilamentGoogleMaps\Fields\Map;
+use Cheesegrits\FilamentGoogleMaps\Fields\Geocomplete;
 
 class ParkingZoneResource extends Resource
 {
@@ -53,12 +55,20 @@ class ParkingZoneResource extends Resource
                                     ->placeholder('Ex: Zone Centre Ville')
                                     ->helperText('Nom descriptif de la zone de stationnement'),
 
-                                TextInput::make('address')
+                                Geocomplete::make('location')
                                     ->label('Adresse')
                                     ->required()
                                     ->maxLength(500)
                                     ->placeholder('Ex: Rue de la Paix, Abidjan')
-                                    ->helperText('Adresse ou description de la localisation'),
+                                    ->helperText('Tapez une adresse pour localiser automatiquement sur la carte')
+                                    ->countries(['CI']) // Restrict to Côte d'Ivoire
+                                    ->reverseGeocode([
+                                        'city' => '%L',
+                                        'zip' => '%z',
+                                        'state' => '%A1',
+                                        'country' => '%C',
+                                    ])
+                                    ->updateLatLng('latitude', 'longitude'),
                             ]),
                     ])
                     ->columnSpan(2),
@@ -76,7 +86,8 @@ class ParkingZoneResource extends Resource
                                     ->default(5.354)
                                     ->placeholder('5.354')
                                     ->rules(['min:-90', 'max:90'])
-                                    ->helperText('Coordonnées GPS: latitude (ex: 5.354)'),
+                                    ->helperText('Coordonnées GPS: latitude (ex: 5.354)')
+                                    ->reactive(),
 
                                 TextInput::make('longitude')
                                     ->label('Longitude')
@@ -86,7 +97,8 @@ class ParkingZoneResource extends Resource
                                     ->default(-4.001)
                                     ->placeholder('-4.001')
                                     ->rules(['min:-180', 'max:180'])
-                                    ->helperText('Coordonnées GPS: longitude (ex: -4.001)'),
+                                    ->helperText('Coordonnées GPS: longitude (ex: -4.001)')
+                                    ->reactive(),
 
                                 TextInput::make('radius')
                                     ->label('Rayon (mètres)')
@@ -97,8 +109,46 @@ class ParkingZoneResource extends Resource
                                     ->minValue(1)
                                     ->maxValue(50000)
                                     ->placeholder('1000')
-                                    ->helperText('Rayon de la zone en mètres'),
+                                    ->helperText('Rayon de la zone en mètres')
+                                    ->reactive(),
                             ]),
+                        
+                        Map::make('location')
+                            ->label('Carte Interactive')
+                            ->mapControls([
+                                'mapTypeControl'    => true,
+                                'scaleControl'      => true,
+                                'streetViewControl' => true,
+                                'rotateControl'     => true,
+                                'fullscreenControl' => true,
+                                'searchBoxControl'  => false,
+                                'zoomControl'       => true,
+                            ])
+                            ->height(fn ($get) => '400px')
+                            ->defaultZoom(15)
+                            ->autocomplete('address')
+                            ->autocompleteReverse(true)
+                            ->reverseGeocode([
+                                'street' => '%n %S',
+                                'city' => '%L',
+                                'state' => '%A1',
+                                'zip' => '%z',
+                            ])
+                            ->defaultLocation([5.354, -4.001]) // Default to Abidjan coordinates
+                            ->reactive()
+                            ->columnSpanFull()
+                            ->extraAttributes([
+                                'class' => 'filament-google-maps-field',
+                            ])
+                            ->dehydrated(false) // Don't save this field to database
+                            ->afterStateHydrated(function (Map $component, $state, $record) {
+                                if ($record && $record->latitude && $record->longitude) {
+                                    $component->state([
+                                        'lat' => (float) $record->latitude,
+                                        'lng' => (float) $record->longitude,
+                                    ]);
+                                }
+                            })
                     ])
                     ->columnSpan(2),
 

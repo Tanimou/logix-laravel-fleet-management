@@ -13,6 +13,20 @@ class WorkingZone extends Zone
      * The table associated with the model.
      */
     protected $table = 'zones';
+    protected $fillable = [
+        'company_account_id',
+        'name',
+        'address',
+        'type',
+        'latitude',
+        'longitude',
+        'radius',
+        'location',
+    ];
+
+    protected $appends = [
+        'location',
+    ];
 
     /**
      * The "booted" method of the model.
@@ -51,4 +65,32 @@ class WorkingZone extends Zone
     {
         return $this->belongsToMany(Vehicle::class, 'vehicle_zone', 'zone_id', 'vehicle_id');
     }
+    public function getLocationAttribute(): array
+    {
+        return [
+            "lat" => (float)$this->latitude,
+            "lng" => (float)$this->longitude,
+        ];
+    }
+    public function setLocationAttribute(?array $location): void
+    {
+        if (is_array($location))
+        {
+            $this->attributes['latitude'] = $location['lat'];
+            $this->attributes['longitude'] = $location['lng'];
+            unset($this->attributes['location']);
+        }
+    }
+    public static function getLatLngAttributes(): array
+    {
+        return [
+            'lat' => 'latitude',
+            'lng' => 'longitude',
+        ];
+    }
+    public static function getComputedLocation(): string
+    {
+        return 'location';
+    }
+
 }
