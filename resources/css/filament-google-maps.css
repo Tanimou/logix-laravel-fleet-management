@@ -3,6 +3,7 @@
     border-radius: 8px;
     overflow: hidden;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+    position: relative;
 }
 
 .filament-google-maps-field .gm-style {
@@ -33,4 +34,34 @@
 
 .working-zone-marker {
     background-color: #f59e0b;
+}
+
+/* Radius circle styling helper classes */
+.parking-zone-map .radius-circle {
+    stroke: #10b981;
+    fill: rgba(16, 185, 129, 0.15);
+    stroke-width: 2;
+    stroke-opacity: 0.8;
+}
+
+.working-zone-map .radius-circle {
+    stroke: #f59e0b;
+    fill: rgba(245, 158, 11, 0.15);
+    stroke-width: 2;
+    stroke-opacity: 0.8;
+}
+
+/* Loading indicator for map initialization */
+.filament-google-maps-field.loading::before {
+    content: 'Chargement de la carte...';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255, 255, 255, 0.9);
+    padding: 1rem;
+    border-radius: 4px;
+    z-index: 1000;
+    font-weight: 500;
+    color: #6b7280;
 }
