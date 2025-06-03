@@ -104,4 +104,28 @@ class Vehicle extends BaseModel implements AuditableContract
     {
         return $this->belongsTo(VehicleModel::class, 'vehicle_model_id');
     }
+
+    /**
+     * The zones this vehicle is assigned to.
+     */
+    public function zones()
+    {
+        return $this->belongsToMany(Zone::class, 'vehicle_zone');
+    }
+
+    /**
+     * The parking zones this vehicle is assigned to.
+     */
+    public function parkingZones()
+    {
+        return $this->belongsToMany(Zone::class, 'vehicle_zone')->where('type', 'parking');
+    }
+
+    /**
+     * The working zones this vehicle is assigned to.
+     */
+    public function workingZones()
+    {
+        return $this->belongsToMany(Zone::class, 'vehicle_zone')->where('type', 'working');
+    }
 }

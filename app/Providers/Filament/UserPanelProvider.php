@@ -197,19 +197,19 @@ class UserPanelProvider extends PanelProvider
                 $sortOrder = $groupSortMap[$groupName] ?? 100;
                 
                 // Add zone management items directly to the Parameters group
-                if ($groupName === 'Paramètres') {
-                    $items[] = NavigationItem::make('Zones de Stationnement')
-                        ->url('/user/settings/parking-zones')
-                        ->icon('heroicon-o-map-pin')
-                        ->sort(10)
-                        ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/parking-zones'));
+                // if ($groupName === 'Paramètres') {
+                //     $items[] = NavigationItem::make('Zones de Stationnement')
+                //         ->url('/user/settings/parking-zones')
+                //         ->icon('heroicon-o-map-pin')
+                //         ->sort(10)
+                //         ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/parking-zones'));
                         
-                    $items[] = NavigationItem::make('Zones de Travail')
-                        ->url('/user/settings/working-zones')
-                        ->icon('heroicon-o-globe-europe-africa')
-                        ->sort(11)
-                        ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/working-zones'));
-                }
+                //     $items[] = NavigationItem::make('Zones de Travail')
+                //         ->url('/user/settings/working-zones')
+                //         ->icon('heroicon-o-globe-europe-africa')
+                //         ->sort(11)
+                //         ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/working-zones'));
+                // }
                 
                 $tempGroups[$groupName] = NavigationGroup::make($groupName)
                     ->items($items)
@@ -270,7 +270,7 @@ class UserPanelProvider extends PanelProvider
         }
         
         // Add settings group for all users with zone management
-        $this->addSettingsGroupToNavigation($groups, $definedGroups, $allowedModules);
+        //$this->addSettingsGroupToNavigation($groups, $definedGroups, $allowedModules);
         
         // Sort groups by their defined order
         usort($groups, function ($a, $b) use ($definedGroups) {

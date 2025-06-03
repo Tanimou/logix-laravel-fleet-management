@@ -17,7 +17,7 @@ class Zone extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        'company_id',
+        'company_account_id',
         'name',
         'address',
         'type',
@@ -31,7 +31,7 @@ class Zone extends Model
      */
     public function company(): BelongsTo
     {
-        return $this->belongsTo(Company::class);
+        return $this->belongsTo(CompanyAccount::class, 'company_account_id');
     }
 
     /**

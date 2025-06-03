@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\Auth;
+
+class ParkingZone extends Zone
+{
+    /**
+     * The table associated with the model.
+     */
+    protected $table = 'zones';
+
+    /**
+     * The "booted" method of the model.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('parking', function (Builder $builder) {
+            $builder->where('type', 'parking');
+        });
+
+        static::creating(function (Zone $zone) {
+            $zone->type = 'parking';
+            $zone->company_account_id = $zone->company_account_id ?? Auth::user()->company_account_id;
+        });
+
+        static::addGlobalScope('company', function (Builder $builder) {
+            if (Auth::check()) {
+                $builder->where('company_account_id', Auth::user()->company_account_id);
+            }
+        });
+    }
+
+    /**
+     * Get the available vehicles for this company.
+     */
+    public function getAvailableVehiclesAttribute()
+    {
+        return Vehicle::where('company_account_id', Auth::user()->company_account_id)->get();
+    }
+
+    /**
+     * The vehicles associated with this parking zone.
+     * Override the parent relationship to explicitly specify foreign keys.
+     */
+    public function vehicles(): BelongsToMany
+    {
+        return $this->belongsToMany(Vehicle::class, 'vehicle_zone', 'zone_id', 'vehicle_id');
+    }
+}

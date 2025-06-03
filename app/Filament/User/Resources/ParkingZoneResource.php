@@ -1,169 +1,210 @@
 <?php
 
-/*namespace App\Filament\User\Resources;
+namespace App\Filament\User\Resources;
 
 use App\Filament\User\Resources\ParkingZoneResource\Pages;
-use App\Models\CompanyAccountSettings;
+use App\Models\Vehicle;
+use App\Models\Zone;
 use Filament\Forms;
+use App\Models\ParkingZone;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
-use Cheesegrits\FilamentGoogleMaps\Fields\Map;
-use Cheesegrits\FilamentGoogleMaps\Fields\Geocomplete;
+use Illuminate\Support\Facades\DB;
+use Filament\Forms\Components\Grid;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Section;
 
 class ParkingZoneResource extends Resource
 {
-    protected static ?string $model = CompanyAccountSettings::class;
+    protected static ?string $model = ParkingZone::class;
+
     protected static ?string $navigationIcon = 'heroicon-o-map-pin';
-    protected static ?string $navigationGroup = 'Paramètres';
-    protected static ?string $navigationLabel = 'Zone de Stationnement';
-    protected static ?int $navigationSort = 11;
-    protected static ?string $recordTitleAttribute = 'name';
-    protected static ?string $pluralModelLabel = 'Zones de Stationnement';
+
+    protected static ?string $navigationLabel = 'Zones de Stationnement';
+
     protected static ?string $modelLabel = 'Zone de Stationnement';
-    
-    
+
+    protected static ?string $pluralModelLabel = 'Zones de Stationnement';
+
+    protected static ?string $navigationGroup = 'Paramètres';
+
+    protected static ?int $navigationSort = 1;
+
     public static function form(Form $form): Form
     {
-        return $form->schema([
-            Forms\Components\Hidden::make('id')->default(fn () => (string) Str::uuid()),
-            Forms\Components\Hidden::make('zone_index'),
-            Forms\Components\TextInput::make('name')
-                ->label('Nom de la Zone')
-                ->required(),
-            Geocomplete::make('address')
-                ->label('Adresse')
-                ->required()
-                ->geocomplete(['country' => 'CI']), // Restrict to Ivory Coast
-            Map::make('location')
-                ->label('Localisation')
-                ->required()
-                ->mapControls([
-                    'mapTypeControl'    => true,
-                    'scaleControl'      => true,
-                    'streetViewControl' => true,
-                    'rotateControl'     => true,
-                    'fullscreenControl' => true,
-                    'searchBoxControl'  => false, // Provided by Geocomplete
-                    'zoomControl'       => true,
-                ])
-                ->height(400)
-                ->defaultLocation([5.3600, -4.0000]) // Default to Abidjan
-                ->defaultZoom(12)
-                ->reactive()
-                ->afterStateUpdated(function ($state, callable $set) {
-                    if (isset($state['lat']) && isset($state['lng'])) {
-                        $set('latitude', $state['lat']);
-                        $set('longitude', $state['lng']);
-                    }
-                })
-                ->geolocate() // Adds button to locate user
-                ->geolocateLabel('Localisation Actuelle')
-                ->reverseGeocode([
-                    'address' => '%S %n, %z %L', // Street Number, Postal Code, Locality
-                ])
-                ->clickable(true)
-                ->columnSpanFull(),
-            Forms\Components\TextInput::make('latitude')
-                ->label('Latitude')
-                ->readOnly()
-                ->required(),
-            Forms\Components\TextInput::make('longitude')
-                ->label('Longitude')
-                ->readOnly()
-                ->required(),
-            Forms\Components\TextInput::make('radius')
-                ->label('Rayon (mètres)')
-                ->numeric()
-                ->required()
-                ->default(200),
-            Forms\Components\Select::make('vehicle_ids')
-                ->label('Véhicules Associés')
-                ->multiple()
-                ->preload()
-                ->searchable()
-                ->getSearchResultsUsing(function (string $search): array {
-                    // Get the current user's company account ID
-                    $companyAccountId = Auth::user()->company_account_id ?? null;
-                    if (!$companyAccountId) {
-                        return [];
-                    }
-                    
-                    // Search for vehicles in the same company account
-                    return \App\Models\Vehicle::query()
-                        ->where('company_account_id', $companyAccountId)
-                        ->where('plate_number', 'like', "%{$search}%")
-                        ->pluck('plate_number', 'plate_number')
-                        ->toArray();
-                })
-                ->getOptionLabelUsing(fn ($value): ?string => $value)
-                ->options(function (): array {
-                    // Get the current user's company account ID
-                    $companyAccountId = Auth::user()->company_account_id ?? null;
-                    if (!$companyAccountId) {
-                        return [];
-                    }
+        return $form
+            ->schema([
+                Section::make('Informations Générales')
+                    ->description('Définissez les informations de base de la zone de stationnement')
+                    ->schema([
+                        Grid::make(2)
+                            ->schema([
+                                TextInput::make('name')
+                                    ->label('Nom de la Zone')
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->placeholder('Ex: Zone Centre Ville')
+                                    ->helperText('Nom descriptif de la zone de stationnement'),
 
-                    return \App\Models\Vehicle::where('company_account_id', $companyAccountId)
-                        ->pluck('plate_number', 'plate_number')
-                        ->toArray();
-                })
-                ->required(),
-        ]);
+                                TextInput::make('address')
+                                    ->label('Adresse')
+                                    ->required()
+                                    ->maxLength(500)
+                                    ->placeholder('Ex: Rue de la Paix, Abidjan')
+                                    ->helperText('Adresse ou description de la localisation'),
+                            ]),
+                    ])
+                    ->columnSpan(2),
+
+                Section::make('Localisation GPS')
+                    ->description('Définissez la position et le périmètre de la zone')
+                    ->schema([
+                        Grid::make(3)
+                            ->schema([
+                                TextInput::make('latitude')
+                                    ->label('Latitude')
+                                    ->required()
+                                    ->numeric()
+                                    ->step(0.0000001)
+                                    ->default(5.354)
+                                    ->placeholder('5.354')
+                                    ->rules(['min:-90', 'max:90'])
+                                    ->helperText('Coordonnées GPS: latitude (ex: 5.354)'),
+
+                                TextInput::make('longitude')
+                                    ->label('Longitude')
+                                    ->required()
+                                    ->numeric()
+                                    ->step(0.0000001)
+                                    ->default(-4.001)
+                                    ->placeholder('-4.001')
+                                    ->rules(['min:-180', 'max:180'])
+                                    ->helperText('Coordonnées GPS: longitude (ex: -4.001)'),
+
+                                TextInput::make('radius')
+                                    ->label('Rayon (mètres)')
+                                    ->required()
+                                    ->numeric()
+                                    ->suffix('m')
+                                    ->default(1000)
+                                    ->minValue(1)
+                                    ->maxValue(50000)
+                                    ->placeholder('1000')
+                                    ->helperText('Rayon de la zone en mètres'),
+                            ]),
+                    ])
+                    ->columnSpan(2),
+
+                Section::make('Véhicules Assignés')
+                    ->description('Sélectionnez les véhicules autorisés dans cette zone')
+                    ->schema([
+                        CheckboxList::make('vehicle_ids')
+                            ->label('Véhicules de la Flotte')
+                            ->options(function () {
+                                return Vehicle::where('company_account_id', Auth::user()->company_account_id)
+                                    ->pluck('plate_number', 'id')
+                                    ->toArray();
+                            })
+                            ->searchable()
+                            ->bulkToggleable()
+                            ->required()
+                            ->validationMessages([
+                                'required' => 'Veuillez sélectionner au moins un véhicule.',
+                            ])
+                            ->columns(2)
+                            ->columnSpanFull(),
+                    ])
+                    ->columnSpan(2),
+
+                Hidden::make('company_account_id')
+                    ->default(fn () => Auth::user()->company_account_id),
+
+                Hidden::make('type')
+                    ->default('parking'),
+            ])
+            ->columns(2);
     }
-    
+
     public static function table(Table $table): Table
     {
         return $table
-            ->query(function () {
-                // Get the current user's company account ID
-                $companyAccountId = Auth::user()->company_account_id;
-                
-                // Get the company settings record for the current user's company
-                return CompanyAccountSettings::where('company_account_id', $companyAccountId);
-            })
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nom')
-                    ->getStateUsing(function (Model $record) {
-                        // Extract the first parking zone name to display in the table
-                        $parkingZones = data_get($record, 'settings.parking_zone.allowed_parking_zones', []);
-                        return count($parkingZones) > 0 ? $parkingZones[0]['name'] : 'N/A';
-                    }),
-                Tables\Columns\TextColumn::make('zones_count')
-                    ->label('Nombre de Zones')
-                    ->getStateUsing(function (Model $record) {
-                        $parkingZones = data_get($record, 'settings.parking_zone.allowed_parking_zones', []);
-                        return count($parkingZones);
-                    }),
-                Tables\Columns\TextColumn::make('updated_at')
-                    ->label('Dernière Mise à Jour')
-                    ->dateTime('d/m/Y H:i'),
+                    ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('address')
+                    ->label('Adresse')
+                    ->searchable()
+                    ->limit(50),
+
+                Tables\Columns\TextColumn::make('latitude')
+                    ->label('Latitude')
+                    ->numeric(6),
+
+                Tables\Columns\TextColumn::make('longitude')
+                    ->label('Longitude')
+                    ->numeric(6),
+
+                Tables\Columns\TextColumn::make('radius')
+                    ->label('Rayon (m)')
+                    ->suffix(' m')
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('vehicles_count')
+                    ->label('Véhicules')
+                    ->getStateUsing(function ($record) {
+                        return $record->vehicles()->count();
+                    })
+                    ->sortable(false),
+
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Créé le')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                //
             ])
             ->actions([
-                Tables\Actions\Action::make('manage')
-                    ->label('Gérer les Zones')
-                    ->icon('heroicon-o-cog')
-                    ->url(fn (Model $record) => Pages\ManageParkingZones::getUrl(['record' => $record->id])),
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
             ]);
     }
-    
+
     public static function getRelations(): array
     {
-        return [];
+        return [
+            //
+        ];
     }
-    
+
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListParkingZones::route('/'),
-            'manage' => Pages\ManageParkingZones::route('/{record}/manage'),
+            'create' => Pages\CreateParkingZone::route('/create'),
+            'edit' => Pages\EditParkingZone::route('/{record}/edit'),
         ];
     }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->where('company_account_id', Auth::user()->company_account_id);
+    }
 }
-*/
