@@ -6,7 +6,7 @@ use App\Filament\User\Resources\WorkingZoneResource\Pages;
 use App\Models\WorkingZone;
 use App\Models\Vehicle;
 use App\Models\Zone;
-use Filament\Forms;
+use Cheesegrits\FilamentGoogleMaps\Columns\MapColumn;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -79,26 +79,7 @@ class WorkingZoneResource extends Resource
                     ->schema([
                         Grid::make(1)
                             ->schema([
-                                // TextInput::make('latitude')
-                                //     ->label('Latitude')
-                                //     ->required()
-                                //     ->numeric()
-                                //     ->step(0.0000001)
-                                //     ->default(5.354)
-                                //     ->placeholder('5.354')
-                                //     ->rules(['min:-90', 'max:90'])
-                                //     ->reactive(),
-
-                                // TextInput::make('longitude')
-                                //     ->label('Longitude')
-                                //     ->required()
-                                //     ->numeric()
-                                //     ->step(0.0000001)
-                                //     ->default(-4.001)
-                                //     ->placeholder('-4.001')
-                                //     ->rules(['min:-180', 'max:180'])
-                                //     ->reactive(),
-
+        
                                 TextInput::make('radius')
                                     ->label('Rayon (mètres)')
                                     ->required()
@@ -187,14 +168,6 @@ class WorkingZoneResource extends Resource
                     ->searchable()
                     ->limit(50),
 
-                Tables\Columns\TextColumn::make('latitude')
-                    ->label('Latitude')
-                    ->numeric(7),
-
-                Tables\Columns\TextColumn::make('longitude')
-                    ->label('Longitude')
-                    ->numeric(7),
-
                 Tables\Columns\TextColumn::make('radius')
                     ->label('Rayon')
                     ->suffix(' m')
@@ -212,6 +185,19 @@ class WorkingZoneResource extends Resource
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+                MapColumn::make('location')
+                    ->extraAttributes([
+                    'class' => 'my-funky-class'
+                    ]) // Optionally set any additional attributes, merged into the wrapper div around the image tag
+                    ->extraImgAttributes(
+                        fn ($record): array => ['title' => $record->latitude . ',' . $record->longitude]
+                    ) // Optionally set any additional attributes you want on the img tag
+                    ->height('80') // API setting for map height in PX
+                    ->width('150') // API setting got map width in PX
+                    ->type('hybrid') // API setting for map type (hybrid, satellite, roadmap, tarrain)
+                    ->zoom(15) // API setting for zoom (1 through 20)
+                    ->ttl(60 * 60 * 24 * 30), // number of seconds to cache image before refetching from API
+
             ])
             ->filters([
                 //

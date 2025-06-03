@@ -12,9 +12,8 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Cheesegrits\FilamentGoogleMaps\Columns\MapColumn;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Hidden;
@@ -81,36 +80,6 @@ class ParkingZoneResource extends Resource
                     ->schema([
                         Grid::make(1)
                             ->schema([
-                                // TextInput::make('latitude')
-                                //     ->label('Latitude')
-                                //     ->numeric()
-                                // //    ->reactive()
-                                //     //->default(5.354)
-                                //     ->placeholder('5.354')
-                                //     ->rules(['min:-90', 'max:90'])
-                                //     ->helperText('Coordonnées GPS: latitude (ex: 5.354)')
-                                //     ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                                //         $set('address', [
-                                //             'lat' => floatVal($state),
-                                //             'lng' => floatVal($get('longitude')),
-                                //         ]);
-                                //     })
-                                //     ->lazy(), // important to use lazy, to avoid updates as you type
-                                // TextInput::make('longitude')
-                                //     ->label('Longitude')
-                                //     ->numeric()
-                                // //    ->reactive()
-                                //     //->default(-4.001)
-                                //     ->placeholder('-4.001')
-                                //     ->rules(['min:-180', 'max:180'])
-                                //     ->helperText('Coordonnées GPS: longitude (ex: -4.001)')
-                                //     ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                                //         $set('location', [
-                                //             'lat' => floatVal($get('latitude')),
-                                //             'lng' => floatVal($state),
-                                //         ]);
-                                //     })
-                                //     ->lazy(), // important to use lazy, to avoid updates as you type
 
                                 TextInput::make('radius')
                                     ->label('Rayon (mètres)')
@@ -200,14 +169,6 @@ class ParkingZoneResource extends Resource
                     ->searchable()
                     ->limit(50),
 
-                Tables\Columns\TextColumn::make('latitude')
-                    ->label('Latitude')
-                    ->numeric(6),
-
-                Tables\Columns\TextColumn::make('longitude')
-                    ->label('Longitude')
-                    ->numeric(6),
-
                 Tables\Columns\TextColumn::make('radius')
                     ->label('Rayon (m)')
                     ->suffix(' m')
@@ -225,6 +186,18 @@ class ParkingZoneResource extends Resource
                     ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+                MapColumn::make('location')
+                    ->extraAttributes([
+                    'class' => 'my-funky-class'
+                    ]) // Optionally set any additional attributes, merged into the wrapper div around the image tag
+                    ->extraImgAttributes(
+                        fn ($record): array => ['title' => $record->latitude . ',' . $record->longitude]
+                    ) // Optionally set any additional attributes you want on the img tag
+                    ->height('80') // API setting for map height in PX
+                    ->width('150') // API setting got map width in PX
+                    ->type('hybrid') // API setting for map type (hybrid, satellite, roadmap, tarrain)
+                    ->zoom(15) // API setting for zoom (1 through 20)
+                    ->ttl(60 * 60 * 24 * 30), // number of seconds to cache image before refetching from API
             ])
             ->filters([
                 //
