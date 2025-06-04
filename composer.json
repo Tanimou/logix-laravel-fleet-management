@@ -10,6 +10,7 @@
         "cheesegrits/filament-google-maps": "^3.0",
         "filament/filament": "^3.2",
         "filament/forms": "^3.2",
+        "kreait/laravel-firebase": "^6.0",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
