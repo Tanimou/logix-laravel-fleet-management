@@ -2,7 +2,10 @@
 
 // use App\Http\Controllers\PasswordSetupController;
 use App\Filament\User\Pages\Auth\SetupPassword;
+use App\Http\Controllers\NotificationTestController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Web\FcmController;
+
 
 // Password setup routes
 // Route::get('/password-setup', [PasswordSetupController::class, 'showForm'])->name('password.setup');
@@ -19,11 +22,7 @@ Route::get('/', function () {
 
 // Firebase notification test routes (only in development)
 if (config('app.debug')) {
-    Route::middleware('auth')->group(function () {
-        Route::get('/test/notifications', [NotificationTestController::class, 'index'])->name('test.notifications');
-        Route::post('/test/notifications/send', [NotificationTestController::class, 'sendTest'])->name('test.notifications.send');
-    // Debug and integration test pages without auth for easier testing
-});
+
 Route::get('/test/firebase-debug', function () {
     return view('test.firebase-debug');
 })->name('test.firebase.debug');
