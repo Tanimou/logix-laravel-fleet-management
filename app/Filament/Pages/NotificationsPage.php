@@ -65,8 +65,11 @@ class NotificationsPage extends Page
      * ---------------------------------------------------------------- */
     protected function baseQuery(): Builder
     {
+        $user = Auth::user();
+        $targetId = $user->is_super_user ? $user->id : $user->profile_id;
+
         return Notification::query()
-            ->where('target', Auth::id())
+            ->where('target', $targetId)
             ->when($this->type !== 'all', fn ($q) => $q->where('notif_type', $this->type));
     }
 

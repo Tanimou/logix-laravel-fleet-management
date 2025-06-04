@@ -28,15 +28,17 @@ class NotificationBell extends Component
             'reminder' => 'Rappels'
         ];
 
-        $this->notifications = collect($notificationTypes)->mapWithKeys(function($label, $type) use ($user) {
-            $count = Notification::where('target', $user->id)
-                ->where('notif_type', $type)
-                ->where('is_read', false)
-                ->count();
+        // Determine target id based on user role
+        $targetId = $user->is_super_user ? $user->id : $user->profile_id;
+
+        $this->notifications = collect($notificationTypes)->mapWithKeys(function($label, $type) use ($targetId) {
+            $count = Notification::where('target', $targetId)
+            ->where('notif_type', $type)
+            ->where('is_read', false)
+            ->count();
 
             return [$type => compact('count', 'label')];
         })->all();
-        
         $this->totalCount = collect($this->notifications)->sum('count');
     }
 
