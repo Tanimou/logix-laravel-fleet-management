@@ -16,3 +16,28 @@ Route::get('/user/auth/register', SetupPassword::class)
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Firebase notification test routes (only in development)
+if (config('app.debug')) {
+    Route::middleware('auth')->group(function () {
+        Route::get('/test/notifications', [NotificationTestController::class, 'index'])->name('test.notifications');
+        Route::post('/test/notifications/send', [NotificationTestController::class, 'sendTest'])->name('test.notifications.send');
+    // Debug and integration test pages without auth for easier testing
+});
+Route::get('/test/firebase-debug', function () {
+    return view('test.firebase-debug');
+})->name('test.firebase.debug');
+
+Route::get('/test/fcm-integration', function () {
+    return view('test.fcm-integration-test');
+})->name('test.fcm.integration');
+
+// FCM Token management (authenticated routes)
+Route::middleware(['web'])->group(function () {
+    Route::get('/fcm/auth-check', [FcmController::class, 'authCheck'])->name('fcm.auth-check');
+});
+Route::middleware(['web', 'auth:web'])->group(function () {
+    Route::post('/fcm/token', [FcmController::class, 'store'])->name('fcm.store');
+    Route::get('/fcm/config', [FcmController::class, 'config'])->name('fcm.config');
+});
+}
