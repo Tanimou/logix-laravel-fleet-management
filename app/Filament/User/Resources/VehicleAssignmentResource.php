@@ -27,7 +27,10 @@ class VehicleAssignmentResource extends Resource
     protected static ?string $navigationGroup = 'Gestion de flotte';
     protected static ?string $navigationLabel = 'Affectation de véhicules';
     protected static ?int $navigationSort = 1;
-    
+    public static function getPluralModelLabel(): string
+    {
+        return 'Affectation de véhicules';
+    }
     // Set this resource to be edit-only (no creation or deletion)
     public static function canCreate(): bool
     {

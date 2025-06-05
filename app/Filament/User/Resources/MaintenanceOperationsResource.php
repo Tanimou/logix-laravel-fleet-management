@@ -21,7 +21,10 @@ class MaintenanceOperationsResource extends Resource
     protected static ?string $navigationGroup = 'Paramètres';
     protected static ?string $navigationLabel = 'Opération de maintenances';
     protected static ?int $navigationSort = 2; // This will place it after the main settings in the Paramètres group
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Opérations de maintenances';
+    }
     public static function form(Form $form): Form
     {
         return $form

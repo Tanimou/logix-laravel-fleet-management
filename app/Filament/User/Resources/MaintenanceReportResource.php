@@ -29,7 +29,10 @@ class MaintenanceReportResource extends Resource
     protected static ?int $navigationSort = 2;
     
     protected static ?string $slug = 'rapports/maintenances';
-    
+    public static function getPluralModelLabel(): string
+    {
+        return 'Rapport de Maintenances';
+    }
     public static function form(Form $form): Form
     {
         return $form

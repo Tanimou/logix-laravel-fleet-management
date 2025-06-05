@@ -33,7 +33,10 @@ class DriverReportResource extends Resource
     protected static ?int $navigationSort = 1;
     
     protected static ?string $slug = 'rapports/conducteurs';
-    
+    public static function getPluralModelLabel(): string
+    {
+        return 'Rapport de conducteurs';
+    }
     public static function form(Form $form): Form
     {
         return $form

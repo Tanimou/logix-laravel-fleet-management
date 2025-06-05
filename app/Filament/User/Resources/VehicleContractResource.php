@@ -38,7 +38,10 @@ class VehicleContractResource extends Resource
     protected static ?string $navigationGroup = 'Gestion de flotte';
     protected static ?string $navigationLabel = 'Contrats de véhicules';
     protected static ?int $navigationSort = 1;
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Contrat de véhicule';
+    }
     public static function form(Form $form): Form
     {
         return $form->schema([

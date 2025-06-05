@@ -21,7 +21,10 @@ class CompanyAccountSettingsResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-cog';
     protected static ?string $navigationLabel = 'Paramètres';
     protected static ?int $navigationSort = 1;
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Paramètres du compte entreprise';
+    }
     // Only allow one record per company account
     public static function canCreate(): bool
     {

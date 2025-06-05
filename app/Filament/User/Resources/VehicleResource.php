@@ -36,7 +36,10 @@ class VehicleResource extends Resource
     protected static ?string $navigationGroup = 'Gestion de flotte';
     protected static ?string $navigationLabel = 'Vehicules';
     protected static ?int $navigationSort = 1;
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Véhicules';
+    }
     public static function form(Form $form): Form
     {
         return $form->schema([
