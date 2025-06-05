@@ -101,8 +101,14 @@ class MaintenanceResource extends Resource
 
 
 
-                    TextInput::make('motif')
-                        ->label('Motif')
+                    Select::make('motif')
+                        ->label('Opération de maintenance')
+                        ->options(function () {
+                            return \App\Models\MaintenanceOperations::query()
+                                ->pluck('name', 'id')
+                                ->toArray();
+                        })
+                        ->searchable()
                         ->required(),
 
                     Textarea::make('description')
