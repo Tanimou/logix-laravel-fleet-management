@@ -9,25 +9,29 @@ use Carbon\Carbon;
 
 class LatestVehicleGpsDataWidget extends BaseWidget
 {
+    protected static ?string $heading = 'Dernières données GPS des véhicules';
+    protected int|string|array $columnSpan = 'full';
+
+
     protected function getTableQuery(): \Illuminate\Database\Eloquent\Builder
     {
         $user = Auth::user();
+        
+        // Use a join instead of the relationship
         $query = VehicleGpsData::query()
-            ->with('vehicle')
-            ->orderByDesc('created_at');
+            ->select('vehiclegpsdata.*', 'vehicle.plate_number')
+            ->join('vehicle', 'vehiclegpsdata.vehicle', '=', 'vehicle.id')
+            ->orderByDesc('vehiclegpsdata.created_at');
 
-        // if ($user && $user->company_account_id) {
-        //     $query->whereHas('vehicle', function($q) use ($user) {
-        //         $q->where('company_account_id', $user->company_account_id);
-        //     });
-        // }
+        if ($user && $user->company_account_id) {
+            $query->where('vehicle.company_account_id', $user->company_account_id);
+        }
 
         // Optionally, filter for the last 24 hours
-        $query->where('created_at', '>=', Carbon::now()->subDay());
+        $query->where('vehiclegpsdata.created_at', '>=', Carbon::now()->subDay());
 
         return $query;
     }
-
     protected function getTableColumns(): array
     {
         return [

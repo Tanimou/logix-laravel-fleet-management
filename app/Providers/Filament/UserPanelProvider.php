@@ -17,6 +17,7 @@ use App\Filament\User\Widgets\CompanyInfoWidget;
 use App\Filament\User\Pages\Dashboard;
 use App\Filament\User\Widgets\DashboardStatsWidget;
 use App\Filament\User\Widgets\PaymentTrendsChartWidget;
+use App\Filament\User\Widgets\LatestVehicleGpsDataWidget;
 use Illuminate\Support\Facades\Auth;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -73,6 +74,7 @@ class UserPanelProvider extends PanelProvider
                 CompanyInfoWidget::class,
                 DashboardStatsWidget::class,
                 PaymentTrendsChartWidget::class,
+                LatestVehicleGpsDataWidget::class
             ])
             // Configure navigation based on user permissions
             ->navigation(function (NavigationBuilder $builder): NavigationBuilder {
