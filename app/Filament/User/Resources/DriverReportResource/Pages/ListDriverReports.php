@@ -56,7 +56,7 @@ class ListDriverReports extends ListRecords
                         ->label('Conducteur')
                         ->options(fn () => Driver::where('company_account_id', Auth::user()->company_account_id)
                             ->pluck('full_name', 'id'))
-                    //    ->default($this->driver_id)
+                        ->default($this->driver_id)
                         ->searchable()
                         ->placeholder('Tous les conducteurs'),
 
@@ -64,7 +64,7 @@ class ListDriverReports extends ListRecords
                         ->label('Véhicule')
                         ->options(fn () => Vehicle::where('company_account_id', Auth::user()->company_account_id)
                             ->pluck('plate_number', 'id'))
-                    //    ->default($this->vehicle_id)
+                        ->default($this->vehicle_id)
                         ->searchable()
                         ->placeholder('Tous les véhicules'),
                 ])
@@ -110,5 +110,16 @@ class ListDriverReports extends ListRecords
         return [
             \App\Filament\User\Resources\DriverReportResource\Widgets\DriverReportStatsOverview::class,
         ];
+    }
+    
+    // Make sure our table query gets the filtered data
+    protected function getTableQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return DriverReportResource::getReportQuery(
+            $this->startDate,
+            $this->endDate,
+            $this->driver_id,
+            $this->vehicle_id
+        );
     }
 }
