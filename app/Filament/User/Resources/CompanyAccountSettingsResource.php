@@ -114,6 +114,12 @@ class CompanyAccountSettingsResource extends Resource
         if (is_array($tripSettings)) {
             $tripSettingsEnabled = !empty($tripSettings['enabled']);
         }
+        // tracksafe settings
+        $tracksafeSettingsEnabled = false;
+        $tracksafeSettings = $parseJson($settings['tracksafe_params'] ?? null);
+        if (is_array($tracksafeSettings)) {
+            $tracksafeSettingsEnabled = !empty($tracksafeSettings['enabled']);
+        }
         // Start with base form fields
         $formFields = [
             // Hidden field for company_account_id (automatically set to the user's company)
@@ -262,6 +268,20 @@ class CompanyAccountSettingsResource extends Resource
         TextInput::make('x-partner_id')
             ->label('ID Partenaire'),        //         ]);
         ]);}
+
+        // 10) TrackSafe settings (only if enabled by admin)
+        if ($tracksafeSettingsEnabled) {
+            $formFields[] = Section::make('Paramètres TrackSafe')
+                ->description('Configurations pour TrackSafe')
+                ->collapsible()
+                ->schema([
+                    TextInput::make('tracksafe_username')
+                        ->label('Nom d\'utilisateur TrackSafe'),
+                    TextInput::make('tracksafe_password')
+                        ->label('Mot de passe TrackSafe')
+                        ->password(),
+                ]);
+        }
         
         // If no settings are enabled by admin, show a placeholder message
         if (count($formFields) === 1) {
@@ -353,6 +373,13 @@ class CompanyAccountSettingsResource extends Resource
             $data['x-partner_id'] = $tripSettings['x-partner_id'] ?? '';
         }
 
+        // 10. Handle TrackSafe settings
+        $tracksafeParams = $parseJson($settings['tracksafe_params'] ?? null);
+        if (is_array($tracksafeParams)) {
+            $data['tracksafe_username'] = $tracksafeParams['tracksafe_username'] ?? '';
+            $data['tracksafe_password'] = $tracksafeParams['tracksafe_password'] ?? '';
+        }
+
         // Log the prepared data for debugging
         Log::info('Form data prepared:', ['data' => $data]);
         
@@ -433,6 +460,14 @@ class CompanyAccountSettingsResource extends Resource
                             $trip = $parseJson($settings['trip_settings']);
                             if (!empty($trip['enabled'])) {
                                 $services[] = 'Trip';
+                            }
+                        }
+
+                        // Check TrackSafe settings
+                        if (isset($settings['tracksafe_params'])) {
+                            $tracksafe = $parseJson($settings['tracksafe_params']);
+                            if (!empty($tracksafe['enabled'])) {
+                                $services[] = 'TrackSafe';
                             }
                         }
                         

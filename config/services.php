@@ -58,5 +58,8 @@ return [
         'token_url' => env('OPTIMUM_TOKEN_URL','https://identityserver-preprod.optimum-automotive.com/connect/token'),
         'api_url' => env('OPTIMUM_API_URL','https://apicore-preprod.optimum-automotive.com/'),
     ],
+    'tracksafe' => [
+        'api_url' => env('TRACKSAFE_API_URL', 'https://web.itracksafe.com/webapi'),
+    ],
 
 ];

@@ -133,6 +133,12 @@ class EditCompanyAccountSettings extends EditRecord
         $existingTrip['x-partner_id'] = $data['x-partner_id'] ?? null;
         $settings['trip_settings'] = $existingTrip;
 
+        // Sync tracksafe settings
+        $existingTracksafe = $settings['tracksafe_params'] ?? [];
+        if (!is_array($existingTracksafe)) $existingTracksafe = [];
+        $existingTracksafe['tracksafe_username'] = $data['tracksafe_username'] ?? null;
+        $existingTracksafe['tracksafe_password'] = $data['tracksafe_password'] ?? null;
+        $settings['tracksafe_params'] = $existingTracksafe;
         // Save the updated settings back to the database
         $record->settings = $settings;
         $record->save();

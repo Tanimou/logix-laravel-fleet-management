@@ -99,6 +99,14 @@ class CreateCompanyAccountSettings extends CreateRecord
                 'enabled' => (bool)($data['vehicle_blocking_enabled'] ?? false),
             ];
         }
+
+        // Store tracksafe settings
+        if (!empty($data['tracksafe_enabled'])) {
+            $settings['tracksafe_params'] = [
+                'enabled' => (bool)($data['tracksafe_enabled'] ?? false),
+                // 'api_key' => $data['tracksafe_api_key'] ?? '',
+            ];
+        }
         
         // Set the settings on the data
         $data['settings'] = $settings;
@@ -112,7 +120,8 @@ class CreateCompanyAccountSettings extends CreateRecord
             !empty($settings['driver_remainder_max']) ||
             !empty($settings['speed_limit_setting']) ||
             !empty($settings['trip_settings']) ||
-            !empty($settings['vehicle_blocking']);
+            !empty($settings['vehicle_blocking']) ||
+            !empty($settings['tracksafe_params']);
 
             
         if (!$hasServices) {

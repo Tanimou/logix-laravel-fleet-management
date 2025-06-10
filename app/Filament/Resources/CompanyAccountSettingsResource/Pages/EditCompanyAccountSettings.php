@@ -106,6 +106,11 @@ class EditCompanyAccountSettings extends EditRecord
         $existingVehicleBlocking['enabled'] = (bool)($data['vehicle_blocking_enabled'] ?? false);
         $settings['vehicle_blocking'] = $existingVehicleBlocking;
 
+        // Update tracksafe settings
+        $existingTrackSafe = $settings['tracksafe_params'] ?? [];
+        if (!is_array($existingTrackSafe)) $existingTrackSafe = [];
+        $existingTrackSafe['enabled'] = (bool)($data['tracksafe_enabled'] ?? false);
+        $settings['tracksafe_params'] = $existingTrackSafe;
         // Set the settings on the data
         $data['settings'] = $settings;
         
