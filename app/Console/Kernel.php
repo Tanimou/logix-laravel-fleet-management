@@ -24,6 +24,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('sync:okontrol-gps')->dailyAt('00:00');
         $schedule->command('sync:optimum-gps')->everyFourMinutes();
         $schedule->command('notify:speed-limit')->everyTenMinutes();
+        $schedule->command('notify:vehicle-without-driver')->everyTenMinutes();
+        $schedule->command('notify:vehicle-without-gps-data')->everyTenMinutes();
 
     }
 
