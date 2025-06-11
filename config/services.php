@@ -54,5 +54,9 @@ return [
     'okontrol' => [
         'api_url' => env('OKONTROL_API_URL', 'http://13.245.46.90/webservice'),
     ], 
+    'optimum' => [
+        'token_url' => env('OPTIMUM_TOKEN_URL','https://identityserver-preprod.optimum-automotive.com/connect/token'),
+        'api_url' => env('OPTIMUM_API_URL','https://apicore-preprod.optimum-automotive.com/'),
+    ],
 
 ];

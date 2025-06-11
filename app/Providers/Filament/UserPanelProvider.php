@@ -17,6 +17,7 @@ use App\Filament\User\Widgets\CompanyInfoWidget;
 use App\Filament\User\Pages\Dashboard;
 use App\Filament\User\Widgets\DashboardStatsWidget;
 use App\Filament\User\Widgets\PaymentTrendsChartWidget;
+use App\Filament\User\Widgets\LatestVehicleGpsDataWidget;
 use Illuminate\Support\Facades\Auth;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -73,6 +74,7 @@ class UserPanelProvider extends PanelProvider
                 CompanyInfoWidget::class,
                 DashboardStatsWidget::class,
                 PaymentTrendsChartWidget::class,
+                LatestVehicleGpsDataWidget::class
             ])
             // Configure navigation based on user permissions
             ->navigation(function (NavigationBuilder $builder): NavigationBuilder {
@@ -148,17 +150,7 @@ class UserPanelProvider extends PanelProvider
         ];
     }
     
-    /**
-     * Get zone management navigation items to be included in the Settings group.
-     *
-     * @return array
-     */
-    protected function getZoneManagementItems(): array
-    {
-        // These items are now managed through Filament Pages
-        return [];
-    }
-    
+
     /**
      * Build navigation groups for super users who have access to all functionality.
      *
@@ -181,9 +173,10 @@ class UserPanelProvider extends PanelProvider
             'Gestion de flotte' => 1,
             'Gestion de conducteurs' => 2,
             'Gestion des maintenances' => 3,
-            'Gestion d\'assurances' => 4,
-            'Gestion de sinistres' => 5,
-            'Paramètres' => 6,
+            'Rapports' => 4,
+            'Gestion d\'assurances' => 5,
+            'Gestion de sinistres' => 6,
+            'Paramètres' => 7,
         ];
 
         foreach ($groupedResources as $groupName => $resources) {
@@ -196,20 +189,6 @@ class UserPanelProvider extends PanelProvider
                 // Determine sort order from map or use default (100)
                 $sortOrder = $groupSortMap[$groupName] ?? 100;
                 
-                // Add zone management items directly to the Parameters group
-                // if ($groupName === 'Paramètres') {
-                //     $items[] = NavigationItem::make('Zones de Stationnement')
-                //         ->url('/user/settings/parking-zones')
-                //         ->icon('heroicon-o-map-pin')
-                //         ->sort(10)
-                //         ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/parking-zones'));
-                        
-                //     $items[] = NavigationItem::make('Zones de Travail')
-                //         ->url('/user/settings/working-zones')
-                //         ->icon('heroicon-o-globe-europe-africa')
-                //         ->sort(11)
-                //         ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/working-zones'));
-                // }
                 
                 $tempGroups[$groupName] = NavigationGroup::make($groupName)
                     ->items($items)
@@ -250,10 +229,11 @@ class UserPanelProvider extends PanelProvider
             'driver_management' => ['group' => 'Gestion de conducteurs', 'sort' => 2],
             'plannification_maintenance' => ['group' => 'Gestion des maintenances', 'sort' => 3],
             'maintenance_management' => ['group' => 'Gestion des maintenances', 'sort' => 3],
-            'gestion_assurance' => ['group' => 'Gestion d\'assurances', 'sort' => 4],
-            'insurance_management' => ['group' => 'Gestion d\'assurances', 'sort' => 4],
-            'gestion_incidents' => ['group' => 'Gestion de sinistres', 'sort' => 5],
-            'claims_management' => ['group' => 'Gestion de sinistres', 'sort' => 5],
+            'rapport_analyses' => ['group' => 'Rapports', 'sort' => 4], // Added reports group
+            'gestion_assurance' => ['group' => 'Gestion d\'assurances', 'sort' => 5],
+            'insurance_management' => ['group' => 'Gestion d\'assurances', 'sort' => 5],
+            'gestion_incidents' => ['group' => 'Gestion de sinistres', 'sort' => 6],
+            'claims_management' => ['group' => 'Gestion de sinistres', 'sort' => 6],
         ];
 
         // Add groups for allowed modules
@@ -268,10 +248,7 @@ class UserPanelProvider extends PanelProvider
                 }
             }
         }
-        
-        // Add settings group for all users with zone management
-        //$this->addSettingsGroupToNavigation($groups, $definedGroups, $allowedModules);
-        
+                
         // Sort groups by their defined order
         usort($groups, function ($a, $b) use ($definedGroups) {
             return $definedGroups[$a->getLabel()] <=> $definedGroups[$b->getLabel()];
@@ -280,44 +257,6 @@ class UserPanelProvider extends PanelProvider
         return $groups;
     }
     
-    /**
-     * Add Settings group to the navigation with appropriate items based on permissions.
-     *
-     * @param array $groups Navigation groups array to append to
-     * @param array $definedGroups Reference array tracking defined groups
-     * @param array $allowedModules Modules the user has access to
-     * @return void
-     */
-    protected function addSettingsGroupToNavigation(array &$groups, array &$definedGroups, array $allowedModules): void 
-    {
-        if (!isset($definedGroups['Paramètres'])) {
-            // Get settings items if user has permission, otherwise start with empty array
-            $settingsItems = in_array('settings_management', $allowedModules) || 
-                             in_array('parametrage_general', $allowedModules)
-                ? $this->getResourceItemsByGroup('Paramètres')
-                : [];
-            
-            // Always add zone management items
-            $settingsItems[] = NavigationItem::make('Zones de Stationnement')
-                ->url('/user/settings/parking-zones')
-                ->icon('heroicon-o-map-pin')
-                ->sort(10)
-                ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/parking-zones'));
-                
-            $settingsItems[] = NavigationItem::make('Zones de Travail')
-                ->url('/user/settings/working-zones')
-                ->icon('heroicon-o-globe-europe-africa')
-                ->sort(11)
-                ->isActiveWhen(fn(): bool => request()->routeIs('filament.user.pages.settings/working-zones'));
-            
-            $groups[] = NavigationGroup::make('Paramètres')
-                ->items($settingsItems)
-                ->collapsible()
-                ->collapsed(false);
-                
-            $definedGroups['Paramètres'] = 6;
-        }
-    }
     
     /**
      * Get allowed module codes from user profile.

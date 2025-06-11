@@ -22,7 +22,10 @@ class RemainderResource extends Resource
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
     protected static ?string $navigationLabel = 'Reliquats';
     protected static ?int $navigationSort = 2;
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Reliquats';
+    }
     public static function getEloquentQuery(): Builder
     {
         $user = Auth::user();

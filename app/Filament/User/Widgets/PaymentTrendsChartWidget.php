@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 class PaymentTrendsChartWidget extends ChartWidget
 {
     protected static ?string $heading = 'Paiements des 7 derniers jours';
-    protected static ?int $sort = 3; // Position after existing widgets
+    //protected static ?int $sort = 3; // Position after existing widgets
     
     // Refreshes the widget every 60 minutes (less frequent for performance)
     protected static ?string $pollingInterval = '60m';

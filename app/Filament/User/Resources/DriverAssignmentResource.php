@@ -25,7 +25,10 @@ class DriverAssignmentResource extends Resource
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
     protected static ?string $navigationLabel = 'Affectation de conducteurs';
     protected static ?int $navigationSort = 2;
-    
+    public static function getPluralModelLabel(): string
+    {
+        return 'Affectation de conducteurs';
+    }
     // Set this resource to be edit-only (no creation or deletion)
     public static function canCreate(): bool
     {

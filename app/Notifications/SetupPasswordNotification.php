@@ -76,17 +76,17 @@ class SetupPasswordNotification extends Notification implements ShouldQueue
             Log::info('Password setup URL generated', ['url' => $url]);
 
             return (new MailMessage)
-                ->subject('Créez votre mot de passe - ' . config('app.name'))
-                ->greeting('Bonjour ' . $notifiable->full_name)
-                ->line('Bienvenue sur ' . config('app.name') . ' !')
-                ->line('Vous recevez cet e-mail car vous devez configurer un mot de passe pour votre compte.')
-                ->line('Cliquez sur le bouton ci-dessous pour créer votre mot de passe :')
-                ->action('Créer mon mot de passe', $url)
-                ->line('Ce lien de création de mot de passe expirera dans 60 minutes.')
-                ->line('Si vous n\'avez pas demandé cela, aucune action n\'est requise de votre part.')
+                ->subject('Activation de votre compte LOGIX')
+                ->greeting('Bienvenue à LOGIX')
+                ->line('Pour réinitialiser votre mot de passe, cliquez sur le lien ci-dessous :')
+                ->action('Réinitialisation de mot de passe', $url)
+                ->line('Nous avons hâte de vous accueillir et de vous offrir une expérience exceptionnelle.')
+                ->line('Si vous avez des questions ou des préoccupations, n\'hésitez pas à nous contacter.')
+                ->line('Merci encore et à très bientôt sur LOGIX !')
                 ->salutation('Cordialement,')
+                ->line('L\'équipe LOGIX')
                 ->markdown('vendor.notifications.email', [
-                    'subcopy' => 'Si vous ne parvenez pas à cliquer sur le bouton "Créer mon mot de passe", copiez et collez l\'URL suivante dans votre navigateur web : ' . $url,
+                    'subcopy' => 'Si vous ne parvenez pas à cliquer sur le bouton "Réinitialisation de mot de passe", copiez et collez l\'URL suivante dans votre navigateur web : ' . $url,
                 ]);
         } catch (\Exception $e) {
             Log::error('Failed to generate password setup email', [

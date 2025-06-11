@@ -35,7 +35,10 @@ class InsurancePolicyResource extends Resource
     protected static ?string $navigationGroup = 'Gestion d\'assurances';
     protected static ?string $navigationLabel = 'Assurances';
     protected static ?int $navigationSort = 1;
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Polices d\'assurance';
+    }
     public static function form(Form $form): Form
     {
         return $form

@@ -37,7 +37,10 @@ class ParkingZoneResource extends Resource
     protected static ?string $navigationGroup = 'Paramètres';
 
     protected static ?int $navigationSort = 1;
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Zone de stationnement';
+    }
     public static function form(Form $form): Form
     {
         return $form

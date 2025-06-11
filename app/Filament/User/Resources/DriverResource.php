@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use App\Notifications\DriverPasswordNotification;
 use Illuminate\Support\Facades\Auth;
 use Filament\Notifications\Notification;
+use Cheesegrits\FilamentGoogleMaps\Fields\Geocomplete;
 
 class DriverResource extends Resource
 {
@@ -28,7 +29,10 @@ class DriverResource extends Resource
 
     protected static ?int $navigationSort = 1;
     
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Conducteurs';
+    }
     public static function form(Form $form): Form
     {
         return $form
@@ -37,22 +41,26 @@ class DriverResource extends Resource
                 Forms\Components\Hidden::make('company_account_id')
                     ->default(fn () => Auth::user()->company_account_id),
                     
-                Forms\Components\Tabs::make('Driver Information')
+                Forms\Components\Tabs::make('Information du conducteur')
                     ->tabs([
-                        Forms\Components\Tabs\Tab::make('Basic Information')
+                        Forms\Components\Tabs\Tab::make('Informations')
                             ->schema([
                                 Forms\Components\TextInput::make('full_name')
                                     ->required()
+                                    ->label('Nom Complet')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('username')
                                     ->required()
+                                    ->label('Nom d\'utilisateur')
                                     ->unique(ignorable: fn ($record) => $record)
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('phone_number')
                                     ->tel()
+                                    ->label('Numéro de téléphone')
                                     ->required(),
-                                Forms\Components\TextInput::make('address')
-                                    ->maxLength(255),
+                                Geocomplete::make('address')
+                                    ->maxLength(255)
+                                    ->label('Adresse'),
 
                                 Forms\Components\Toggle::make('is_active')
                                     ->required()
@@ -74,7 +82,7 @@ class DriverResource extends Resource
                                     ->preserveFilenames()
                                     ->maxSize(5120),
                                 Forms\Components\FileUpload::make('profile_picture')
-                                    ->label('Profile Picture')
+                                    ->label('Photo de profil')
                                     ->image()
                                     ->directory('driver-profiles')
                                     ->preserveFilenames()
@@ -84,22 +92,22 @@ class DriverResource extends Resource
                         Forms\Components\Tabs\Tab::make('Driver License')
                             ->schema([
                                 Forms\Components\TextInput::make('pc_number')
-                                    ->label('License Number')
+                                    ->label('Numéro de permis')
                                     ->maxLength(255)
                                     ->required(),
                                 Forms\Components\TextInput::make('pc_category')
-                                    ->label('License Category')
+                                    ->label('Catégorie de permis')
                                     ->maxLength(255),
                                 Forms\Components\DatePicker::make('pc_delivery_date')
-                                    ->label('License Issuance Date'),
+                                    ->label('Date de délivrance du permis'),
                                 Forms\Components\TextInput::make('pc_delivery_lieu')
-                                    ->label('License Issued At')
+                                    ->label('Lieu de délivrance du permis')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('pc_validity_duration')
-                                    ->label('License Validity Duration')
+                                    ->label('Durée de validité du permis')
                                     ->maxLength(255),
                                 Forms\Components\FileUpload::make('pc_file')
-                                    ->label('License Document')
+                                    ->label('Document du permis')
                                     ->image()
                                     ->directory('driver-licenses')
                                     ->preserveFilenames()

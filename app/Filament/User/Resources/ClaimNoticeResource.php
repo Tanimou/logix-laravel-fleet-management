@@ -136,8 +136,7 @@ class ClaimNoticeResource extends Resource
                                             ->label('Numéro de permis')
                                             ->readOnly(),
                                         DatePicker::make('pc_delivrance_date')
-                                            ->label('Date de délivrance du permis')
-                                            ->readOnly(),
+                                            ->label('Date de délivrance du permis'),
                                         TextInput::make('categorie')
                                             ->label('Catégorie de permis')
                                             ->readOnly(),

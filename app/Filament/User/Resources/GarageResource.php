@@ -4,6 +4,7 @@ namespace App\Filament\User\Resources;
 
 use App\Filament\User\Resources\GarageResource\Pages;
 use App\Models\Garage;
+use Cheesegrits\FilamentGoogleMaps\Fields\Geocomplete;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -53,21 +54,13 @@ class GarageResource extends Resource
                                 ->tel()
                                 ->required(),
 
-                            TextInput::make('garage_location')
+                            Geocomplete::make('garage_location')
                                 ->label('Location')
                                 ->required(),
+                                
                         ]),
 
-                    Grid::make(2)
-                        ->schema([
-                            TextInput::make('lat')
-                                ->label('Latitude')
-                                ->numeric(),
 
-                            TextInput::make('long')
-                                ->label('Longitude')
-                                ->numeric(),
-                        ]),
 
                     TextInput::make('description')
                         ->label('Description')

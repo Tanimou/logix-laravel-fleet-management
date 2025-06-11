@@ -42,7 +42,7 @@ class VehicleGpsData extends BaseModel
 
     // public function vehicle()
     // {
-    //     return $this->belongsTo(Vehicle::class, 'vehicle');
+    //     return $this->belongsTo(Vehicle::class, 'vehicle','id');
     // }
 
     public function vendor()

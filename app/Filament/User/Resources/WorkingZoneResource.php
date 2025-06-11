@@ -34,7 +34,10 @@ class WorkingZoneResource extends Resource
     protected static ?string $navigationGroup = 'Paramètres';
 
     protected static ?int $navigationSort = 11;
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Zones de Travail';
+    }
     public static function form(Form $form): Form
     {
         return $form

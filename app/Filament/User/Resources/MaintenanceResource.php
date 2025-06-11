@@ -79,30 +79,37 @@ class MaintenanceResource extends Resource
 
                     Grid::make(2)
                         ->schema([
-                            DatePicker::make('maintenance_start_date')
-                                ->label('Date de début')
-                                ->required(),
-
                             DatePicker::make('maintenance_start_date_probable')
-                                ->label('Date de début probable')
-                                ->required(),
+                            ->label('Date de début probable')
+                            ->required(),
+
+                            DatePicker::make('maintenance_start_date')
+                                ->label('Date de début'),
+
                         ]),
 
                     Grid::make(2)
                         ->schema([
-                            DatePicker::make('maintenance_end_date')
-                                ->label('Date de fin')
-                                ->required(),
-
                             DatePicker::make('maintenance_end_date_probable')
-                                ->label('Date de fin probable')
-                                ->required(),
+                            ->label('Date de fin probable')
+                            ->required(),
+
+                            DatePicker::make('maintenance_end_date')
+                                ->label('Date de fin'),
+                                
+
                         ]),
 
 
 
-                    TextInput::make('motif')
-                        ->label('Motif')
+                    Select::make('motif')
+                        ->label('Opération de maintenance')
+                        ->options(function () {
+                            return \App\Models\MaintenanceOperations::query()
+                                ->pluck('name', 'id')
+                                ->toArray();
+                        })
+                        ->searchable()
                         ->required(),
 
                     Textarea::make('description')
