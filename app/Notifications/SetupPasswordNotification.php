@@ -40,14 +40,7 @@ class SetupPasswordNotification extends Notification implements ShouldQueue
                 'app_url' => config('app.url'),
             ]);
             
-            // // Use the direct route instead of Filament's internal routing
-            // $url = route('password.setup', [
-            //     'token' => $this->token,
-            //     'email' => $notifiable->email,
-            //     'signature' => hash_hmac('sha256', $notifiable->email . $this->token, config('app.key')),
-            //     'expires' => now()->addHours(1)->timestamp,
-            // ]);
-
+            // // Use the direct route instead of Filament's internal routin
             // Log::info('Password setup URL generated', ['url' => $url]);
                         // Check if route exists
             if (!Route::has('filament.user.auth.register')) {
@@ -76,18 +69,10 @@ class SetupPasswordNotification extends Notification implements ShouldQueue
             Log::info('Password setup URL generated', ['url' => $url]);
 
             return (new MailMessage)
-                ->subject('Activation de votre compte LOGIX')
-                ->greeting('Bienvenue à LOGIX')
-                ->line('Pour réinitialiser votre mot de passe, cliquez sur le lien ci-dessous :')
-                ->action('Réinitialisation de mot de passe', $url)
-                ->line('Nous avons hâte de vous accueillir et de vous offrir une expérience exceptionnelle.')
-                ->line('Si vous avez des questions ou des préoccupations, n\'hésitez pas à nous contacter.')
-                ->line('Merci encore et à très bientôt sur LOGIX !')
-                ->salutation('Cordialement,')
-                ->line('L\'équipe LOGIX')
-                ->markdown('vendor.notifications.email', [
-                    'subcopy' => 'Si vous ne parvenez pas à cliquer sur le bouton "Réinitialisation de mot de passe", copiez et collez l\'URL suivante dans votre navigateur web : ' . $url,
-                ]);
+                ->markdown('emails/reset-password', [
+                    'url' => $url
+                ])
+                ->subject('Activation de votre compte LOGIX');
         } catch (\Exception $e) {
             Log::error('Failed to generate password setup email', [
                 'exception' => $e->getMessage(),
@@ -96,10 +81,10 @@ class SetupPasswordNotification extends Notification implements ShouldQueue
             
             // Return a basic email without the URL if we encountered an error
             return (new MailMessage)
-                ->subject('Account Created')
-                ->greeting('Hello ' . $notifiable->full_name)
-                ->line('Your account has been created.')
-                ->line('Please contact the administrator for assistance with setting up your password.');
+                ->subject('Activation de votre compte LOGIX')
+                ->greeting('Une erreur est survenue')
+                ->line('Votre compte a été créé mais nous rencontrons des difficultés techniques.')
+                ->line('Veuillez contacter l\'administrateur pour obtenir de l\'aide avec la configuration de votre mot de passe.');
         }
     }
 

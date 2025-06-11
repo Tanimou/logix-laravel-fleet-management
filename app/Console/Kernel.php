@@ -53,6 +53,10 @@ class Kernel extends ConsoleKernel
             $this->call('notify:maintenance');
             $this->call('sync:fleeti-gps');
             $this->call('sync:okontrol-gps');
+            $this->call('sync:optimum-gps');
+            $this->call('notify:speed-limit');
+            $this->call('notify:vehicle-without-driver');
+            $this->call('notify:vehicle-without-gps-data');
         }
     }
 }

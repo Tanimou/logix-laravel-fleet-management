@@ -1,12 +1,9 @@
 @props(['url'])
 <tr>
 <td class="header">
-<a href="{{ $url }}" style="display: inline-block;">
-@if (trim($slot) === 'Laravel')
-<img src="https://laravel.com/img/notification-logo.png" class="logo" alt="Laravel Logo">
-@else
-{{ $slot }}
-@endif
-</a>
+<h1 style="color: #000000; margin: 0; text-align: center;">
+Activation de votre compte<br>
+LOGIX
+</h1>
 </td>
 </tr>
