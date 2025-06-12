@@ -26,7 +26,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('notify:speed-limit')->everyTenMinutes();
         $schedule->command('notify:vehicle-without-driver')->everyTenMinutes();
         $schedule->command('notify:vehicle-without-gps-data')->everyTenMinutes();
-
+        $schedule->command('sync:tracksafe-gps')->everyThreeMinutes();
     }
 
     /**
@@ -57,6 +57,7 @@ class Kernel extends ConsoleKernel
             $this->call('notify:speed-limit');
             $this->call('notify:vehicle-without-driver');
             $this->call('notify:vehicle-without-gps-data');
+            $this->call('sync:tracksafe-gps');
         }
     }
 }

@@ -247,7 +247,7 @@ class SyncTracksafeGpsData extends Command
         }
         
         try {
-            $response = Http::withoutVerifying()->get($baseUrl . $endpoint . '?action=querymonitorlist&extend=self&token=' . $token);
+            $response = Http::withoutVerifying()->post($baseUrl . $endpoint . '?action=querymonitorlist&extend=self&token=' . $token);
 
             if (!$response->successful()) {
                 Log::error('Tracksafe GPS Sync: Failed to retrieve devices', [
@@ -258,18 +258,21 @@ class SyncTracksafeGpsData extends Command
             }
 
             $data = $response->json();
-            if (!isset($data['devices']) || !is_array($data['devices'])) {
+
+            if (!isset($data['groups']) || !is_array($data['groups'])) {
                 Log::error('Tracksafe GPS Sync: No devices in response', ['response' => $data]);
                 return null;
             }
 
             // Extract deviceid and devicename from each device
             $devices = [];
-            foreach ($data['devices'] as $device) {
-                $devices[] = [
-                    'deviceid' => $device['deviceid'] ?? '',
-                    'devicename' => $device['devicename'] ?? ''
-                ];
+            foreach ($data['groups'] as $group) {
+                foreach ($group['devices'] as $device){
+                    $devices[] = [
+                        'deviceid' => $device['deviceid'] ?? '',
+                        'devicename' => $device['devicename'] ?? ''
+                    ];
+                }
             }
             
             return $devices;
