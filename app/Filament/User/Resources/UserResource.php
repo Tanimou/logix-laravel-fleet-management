@@ -37,8 +37,10 @@ class UserResource extends Resource
     protected static ?string $navigationLabel = 'Utilisateurs';
 
     protected static ?int $navigationSort = 5;
-
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Utilisateurs';
+    }
 
     public static function form(Form $form): Form
     {

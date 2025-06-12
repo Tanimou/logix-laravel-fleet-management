@@ -59,7 +59,7 @@ return [
         'api_url' => env('OPTIMUM_API_URL','https://apicore-preprod.optimum-automotive.com/'),
     ],
     'tracksafe' => [
-        'api_url' => env('TRACKSAFE_API_URL', 'https://web.itracksafe.com/webapi'),
+        'api_url' => env('TRACKSAFE_API_URL', "https://8.219.215.106"),
     ],
 
 ];
