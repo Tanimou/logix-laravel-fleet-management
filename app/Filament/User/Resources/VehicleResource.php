@@ -82,7 +82,7 @@ class VehicleResource extends Resource
                                         ->reactive(),
                                         
                                     Select::make('vehicle_type_id')
-                                        ->label('Type de véhicule')
+                                        ->label('Carrosserie de véhicule')
                                         ->options(VehicleType::pluck('name', 'id'))
                                         ->searchable()
                                         ->reactive(),
