@@ -37,8 +37,10 @@ class UserResource extends Resource
     protected static ?string $navigationLabel = 'Utilisateurs';
 
     protected static ?int $navigationSort = 5;
-
-
+    public static function getPluralModelLabel(): string
+    {
+        return 'Utilisateurs';
+    }
 
     public static function form(Form $form): Form
     {
@@ -184,19 +186,19 @@ class UserResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\Action::make('activate')
-                    ->label(fn (User $record): string => $record->is_active ? 'Deactivate' : 'Activate')
+                Tables\Actions\Action::make('activer')
+                    ->label(fn (User $record): string => $record->is_active ? 'Désactiver' : 'Activer')
                     ->icon(fn (User $record): string => $record->is_active ? 'heroicon-o-x-circle' : 'heroicon-o-check-circle')
                     ->color(fn (User $record): string => $record->is_active ? 'danger' : 'success')
                     ->action(fn (User $record) => $record->update(['is_active' => !$record->is_active])),
                 Tables\Actions\Action::make('resetPassword')
-                    ->label('Reset Password')
+                    ->label('Réinitialiser le mot de passe')
                     ->icon('heroicon-o-key')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->modalHeading('Send Password Reset Email')
-                    ->modalDescription('This will send a password reset email to the user. The user will be able to set a new password by following the link in the email.')
-                    ->modalSubmitActionLabel('Yes, send email')
+                    ->modalHeading('Envoi de réinitialisation de mot de passe')
+                    ->modalDescription('Cela enverra un e-mail de réinitialisation de mot de passe à l\'utilisateur. L\'utilisateur pourra définir un nouveau mot de passe en suivant le lien dans l\'e-mail.')
+                    ->modalSubmitActionLabel('Oui, envoyer l\'e-mail')
                     ->action(function (User $record): void {
                         // Generate a password reset token
                         $token = Str::random(60);
@@ -211,8 +213,8 @@ class UserResource extends Resource
                         
                         // Show success notification
                         Notification::make()
-                            ->title('Password reset email sent')
-                            ->body('The user will receive an email with instructions to reset their password.')
+                            ->title('Réinitialisation de mot de passe envoyée')
+                            ->body('L\'utilisateur recevra un e-mail avec des instructions pour réinitialiser son mot de passe.')
                             ->success()
                             ->send();
                     }),

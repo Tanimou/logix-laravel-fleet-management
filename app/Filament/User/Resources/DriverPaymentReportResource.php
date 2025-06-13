@@ -30,6 +30,11 @@ class DriverPaymentReportResource extends Resource
     protected static ?int $navigationSort = 4;
     
     protected static ?string $slug = 'rapports/versements';
+    public static function getPluralModelLabel(): string
+    {
+        return 'Rapport de versements';
+    }
+
     
     public static function form(Form $form): Form
     {

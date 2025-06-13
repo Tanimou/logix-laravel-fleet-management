@@ -165,6 +165,16 @@ class CompanyAccountSettingsResource extends Resource
                         ->default(false)
                         ->helperText('Active ou désactive la possibilité de bloquer les véhicules dans le panneau utilisateur'),
                 ]),
+            // 10) Tracksafe settings - ADMIN MODE: ONLY ACTIVATION TOGGLE
+            Section::make('Paramètres Tracksafe')
+                ->description('Activation des paramètres Tracksafe')
+                ->collapsible()
+                ->schema([
+                    Toggle::make('tracksafe_enabled')
+                        ->label('Activer Tracksafe')
+                        ->default(false)
+                        ->helperText('Active ou désactive la configuration Tracksafe dans le panneau utilisateur'),
+                ]),
         ]);
     }
 
@@ -237,6 +247,12 @@ class CompanyAccountSettingsResource extends Resource
         $vehicleBlockingSettings = $parseJson($settings['vehicle_blocking'] ?? null);
         if (is_array($vehicleBlockingSettings)) {
             $data['vehicle_blocking_enabled'] = isset($vehicleBlockingSettings['enabled']) ? $vehicleBlockingSettings['enabled'] : false;
+        }
+
+        // 9. Handle tracksafe settings - ADMIN MODE: ONLY CHECK ACTIVATION
+        $tracksafeSettings = $parseJson($settings['tracksafe_params'] ?? null);
+        if (is_array($tracksafeSettings)) {
+            $data['tracksafe_enabled'] = isset($tracksafeSettings['enabled']) ? $tracksafeSettings['enabled'] : false;
         }
         
         Log::info('Form data prepared:', ['data' => $data]);
@@ -318,6 +334,12 @@ class CompanyAccountSettingsResource extends Resource
                         $vehicleBlockingSettings = $parseJson($settings['vehicle_blocking'] ?? null);
                         if (is_array($vehicleBlockingSettings) && !empty($vehicleBlockingSettings['enabled'])) {
                             $services[] = 'Blocage véhicule';
+                        }
+
+                        // Check tracksafe settings enabled
+                        $tracksafeSettings = $parseJson($settings['tracksafe_params'] ?? null);
+                        if (is_array($tracksafeSettings) && !empty($tracksafeSettings['enabled'])) {
+                            $services[] = 'Tracksafe';
                         }
                         
                         return !empty($services)

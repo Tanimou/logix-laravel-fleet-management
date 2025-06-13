@@ -44,15 +44,15 @@ class EditProfile extends EditRecord
         $data['permissions'] = $formattedPermissions;
         
         // Validate vehicles selection
-        if (!isset($data['vehicles']) || !is_array($data['vehicles']) || empty($data['vehicles'])) {
-            Notification::make()
-                ->title('Erreur de validation')
-                ->body('Veuillez sélectionner au moins un véhicule.')
-                ->danger()
-                ->send();
+        // if (!isset($data['vehicles']) || !is_array($data['vehicles']) || empty($data['vehicles'])) {
+        //     Notification::make()
+        //         ->title('Erreur de validation')
+        //         ->body('Veuillez sélectionner au moins un véhicule.')
+        //         ->danger()
+        //         ->send();
                 
-            $this->halt();
-        }
+        //     $this->halt();
+        // }
         
         return $data;
     }
