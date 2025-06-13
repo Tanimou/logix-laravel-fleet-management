@@ -59,7 +59,7 @@ class PaymentController extends Controller
         ], 200);
     }
 
-    public function getDriverRemainders(Request $request)
+    public function getDriverRemainders()
     {
         $driver = Auth::user();
         $remainders = \App\Models\Remainder::where('driver_id', $driver->id)
