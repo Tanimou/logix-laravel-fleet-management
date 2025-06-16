@@ -10,6 +10,7 @@ use Filament\Resources\Resource;
 use Filament\Tables\Table;
 use Filament\Tables;
 use Filament\Navigation\NavigationItem;
+use App\Enums\VehicleCategoryEnum; // Added
 
 class CompanyResource extends Resource
 {
@@ -42,6 +43,12 @@ class CompanyResource extends Resource
             Forms\Components\TextInput::make('name')
                 ->label('Nom Compagnie')
                 ->required(),
+            // Added: Vehicle Category Dropdown
+            Forms\Components\Select::make('vehicle_category')
+                ->label('Vehicle Category')
+                ->options(VehicleCategoryEnum::class) // Uses the Enum directly for options
+                ->required()
+                ->native(false), // Recommended for better UX with Enums
             Forms\Components\TextInput::make('rccm')
                 ->label('Numéro Registration'),
             Forms\Components\TextInput::make('dfe')
@@ -63,6 +70,12 @@ class CompanyResource extends Resource
         ->columns([
             Tables\Columns\TextColumn::make('name')
                 ->label('Nom Compagnie')
+                ->searchable()
+                ->sortable(),
+            // Added: Display Vehicle Category in table
+            Tables\Columns\TextColumn::make('vehicle_category')
+                ->label('Vehicle Category')
+                ->badge() // Optionally display as a badge
                 ->searchable()
                 ->sortable(),
             Tables\Columns\TextColumn::make('rccm')

@@ -28,6 +28,11 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use App\Models\Company; // Added
+use App\Models\CompanyAccount; // Added
+use App\Enums\VehicleCategoryEnum; // Added
+use Filament\Forms\Get; // Added
+
 class VehicleResource extends Resource
 {
     protected static ?string $model = Vehicle::class;
@@ -42,6 +47,9 @@ class VehicleResource extends Resource
     }
     public static function form(Form $form): Form
     {
+        // Get the current user's company and its vehicle category
+        
+
         return $form->schema([
             // Add hidden field for company_account_id
             Hidden::make('company_account_id')
@@ -83,21 +91,43 @@ class VehicleResource extends Resource
                                         
                                     Select::make('vehicle_type_id')
                                         ->label('Carrosserie de véhicule')
-                                        ->options(VehicleType::pluck('name', 'id'))
+                                        ->options(function () {
+                                            $user = Auth::user();
+                                            $company_account = CompanyAccount::find($user->company_account_id);
+                                            $company = $company_account ? $company_account->company : null;
+                                            if (!$company || !$company->vehicle_category) {
+                                                return [];
+                                            }
+                                            return VehicleType::query()
+                                                ->where('category', $company->vehicle_category)
+                                                ->pluck('name', 'id');
+                                        })
                                         ->searchable()
-                                        ->reactive(),
+                                        ->reactive()
+                                        ->afterStateUpdated(function (callable $set) {
+                                            $set('vehicle_brand_id', null);
+                                            $set('vehicle_model_id', null);
+                                        }),
 
                                     Select::make('vehicle_brand_id')
                                         ->label('Marque')
                                         ->options(function (callable $get) {
-                                            $typeId = $get('vehicle_type_id');
-                                            if (!$typeId) return [];
-                                            
-                                            return VehicleBrand::where('type_id', $typeId)
+                                            $vehicleTypeId = $get('vehicle_type_id');
+                                            $user = Auth::user();
+                                            $company_account = CompanyAccount::find($user->company_account_id);
+                                            $company = $company_account ? $company_account->company : null;
+
+                                            if (!$vehicleTypeId || !$company || !$company->vehicle_category) {
+                                                return [];
+                                            }
+                                            return VehicleBrand::query()
+                                                ->where('type_id', $vehicleTypeId)
+                                                ->where('category', $company->vehicle_category)
                                                 ->pluck('name', 'id');
                                         })
                                         ->searchable()
-                                        ->reactive(),
+                                        ->reactive()
+                                        ->afterStateUpdated(fn (callable $set) => $set('vehicle_model_id', null)),
                                 ]),
                                 
                             Grid::make(3)
@@ -105,12 +135,17 @@ class VehicleResource extends Resource
                                     Select::make('vehicle_model_id')
                                         ->label('Modèle')
                                         ->options(function (callable $get) {
-                                            $brandId = $get('vehicle_brand_id');
-                                            $typeId = $get('vehicle_type_id');
-                                            if (!$brandId || !$typeId) return [];
-                                            
-                                            return VehicleModel::where('brand_id', $brandId)
-                                                ->where('type_id', $typeId)
+                                            $vehicleBrandId = $get('vehicle_brand_id');
+                                            $user = Auth::user();
+                                            $company_account = CompanyAccount::find($user->company_account_id);
+                                            $company = $company_account ? $company_account->company : null;
+
+                                            if (!$vehicleBrandId || !$company || !$company->vehicle_category) {
+                                                return [];
+                                            }
+                                            return VehicleModel::query()
+                                                ->where('brand_id', $vehicleBrandId)
+                                                ->where('category', $company->vehicle_category)
                                                 ->pluck('name', 'id');
                                         })
                                         ->searchable(),
