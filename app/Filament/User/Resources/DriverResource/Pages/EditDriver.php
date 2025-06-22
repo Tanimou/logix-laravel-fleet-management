@@ -29,7 +29,15 @@ class EditDriver extends EditRecord
                 }),
         ];
     }
-    
+    //mutateFormDataBeforeCreate to verify and format phone number and assign it to username
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['phone_number'] = \App\Services\PhoneNumberService::verifyAndFormatPhoneNumber($data['phone_number'], 'CI');
+        $data['username'] = $data['phone_number'];  
+
+        return $data;
+    }
+
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');

@@ -183,6 +183,10 @@ class UserPanelProvider extends PanelProvider
             $items = [];
             foreach ($resources as $resource) {
                 $items = array_merge($items, $resource::getNavigationItems());
+                //sort items by navigation sort order
+                usort($items, function ($a, $b) {
+                    return $a->getSort() <=> $b->getSort();
+                });
             }
             
             if ($groupName) {
@@ -251,7 +255,7 @@ class UserPanelProvider extends PanelProvider
                 
         // Sort groups by their defined order
         usort($groups, function ($a, $b) use ($definedGroups) {
-            return $definedGroups[$a->getLabel()] <=> $definedGroups[$b->getLabel()];
+            return $definedGroups[$a->getSort()] <=> $definedGroups[$b->getSort()];
         });
         
         return $groups;

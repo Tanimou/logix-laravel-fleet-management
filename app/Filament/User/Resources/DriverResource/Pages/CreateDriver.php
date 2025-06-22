@@ -8,6 +8,7 @@ use App\Services\PasswordGenerator;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Notification as LaravelNotification;
 use Illuminate\Support\Str;
+use App\Services\PhoneNumberService;
 use Filament\Notifications\Notification;
 
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,8 @@ class CreateDriver extends CreateRecord
         $data['id'] = (string) Str::uuid();
         $user = Auth::user();
         $data['company_account_id'] = $user->company_account_id;
-        
+        $data['phone_number'] = PhoneNumberService::verifyAndFormatPhoneNumber($data['phone_number'], 'CI');
+        $data["username"] = $data["phone_number"];
         // Generate a new password
         $password = PasswordGenerator::generate();
         

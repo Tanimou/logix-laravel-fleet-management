@@ -10,6 +10,8 @@ use App\Models\VehicleBrand;
 use App\Models\VehicleModel;
 use App\Models\VehicleOwner;
 use App\Models\VehicleType;
+use App\Models\TripVendorCompany;
+use Illuminate\Support\Facades\Storage;
 use App\Services\VehicleBlockingService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -28,6 +30,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Barryvdh\DomPDF\Facade\Pdf;
+
 class VehicleResource extends Resource
 {
     protected static ?string $model = Vehicle::class;
@@ -35,11 +39,13 @@ class VehicleResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-truck';
     protected static ?string $navigationGroup = 'Gestion de flotte';
     protected static ?string $navigationLabel = 'Vehicules';
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 20;
+    
     public static function getPluralModelLabel(): string
     {
         return 'Véhicules';
     }
+    
     public static function form(Form $form): Form
     {
         return $form->schema([
@@ -53,14 +59,24 @@ class VehicleResource extends Resource
                         ->schema([
                             Grid::make(4)
                                 ->schema([
+                                    // Checkbox to indicate if the vehicle is registered
+                                    \Filament\Forms\Components\Checkbox::make('is_registered')
+                                        ->label('Véhicule immatriculé ?')
+                                        ->reactive(),
+
                                     TextInput::make('plate_number')
                                         ->label('Plaque d\'immatriculation')
                                         ->maxLength(255)
-                                        ->required(),
+                                        ->required(fn (callable $get) => $get('is_registered'))
+                                        ->disabled(fn (callable $get) => !$get('is_registered'))
+                                        ->visible(fn (callable $get) => $get('is_registered')),
 
                                     TextInput::make('temporary_plate_number')
                                         ->label('Plaque temporaire')
-                                        ->maxLength(255),
+                                        ->maxLength(255)
+                                        ->required(fn (callable $get) => !$get('is_registered'))
+                                        ->disabled(fn (callable $get) => $get('is_registered'))
+                                        ->visible(fn (callable $get) => !$get('is_registered')),
                                                                 
                                     TextInput::make('vin_number')
                                         ->label('Numéro VIN')
@@ -118,8 +134,15 @@ class VehicleResource extends Resource
                                     Select::make('gps_vendor')
                                         ->label('Fournisseur GPS')
                                         ->options(GpsProviderCompany::pluck('name', 'id'))
+                                        ->required()
                                         ->searchable(),
-                                        
+
+                                    Select::make('trip_vendor')
+                                        ->label('Fournisseur de trajet')
+                                        ->options(TripVendorCompany::pluck('name', 'id'))
+                                        ->required()
+                                        ->searchable(),
+
                                     Select::make('insurance_policy_id')
                                         ->label('Police d\'assurance')
                                         ->options(function() {
@@ -197,18 +220,33 @@ class VehicleResource extends Resource
                     ->label('Plaque d\'immatriculation')
                     ->searchable()
                     ->sortable(),
-                
-                TextColumn::make('vehicleType.name')
-                    ->label('Type')
+                TextColumn::make('temporary_plate_number')
+                    ->label('Plaque d\'immatriculation temporaire')
+                    ->searchable()
                     ->sortable(),
-                
+                TextColumn::make('vehicleOwner.owner_name')
+                    ->label('Flotte')
+                    ->searchable()
+                    ->sortable(),
+
                 TextColumn::make('vehicleBrand.name')
                     ->label('Marque')
                     ->sortable(),
-                
+
+                TextColumn::make('vehicleModel.name')
+                    ->label('Modèle')
+                    ->sortable(),
+                TextColumn::make('vin_number')
+                    ->label('Numero de chassis')
+                    ->sortable(),
+                TextColumn::make('gpsVendor.name')
+                    ->label('Fournisseur GPS')
+                    ->sortable(),
                 Tables\Columns\ImageColumn::make('qr_code')
                     ->label('QR Code')
                     ->disk('public')
+                    ->height(100)
+                    ->width(100)
                     ->square(),
                 
                 TextColumn::make('status')
@@ -271,6 +309,24 @@ class VehicleResource extends Resource
                         return $service->isVehicleBlockingEnabled() && $service->userCanBlockVehicles();
                     }),
                 ])
+            ->headerActions([
+                // QR Code Download Button
+                Tables\Actions\Action::make('downloadQrCodes')
+                    ->label('Télécharger les QR codes')
+                    ->icon('heroicon-o-qr-code')
+                    ->color('primary')
+                    ->action(function () {
+                        return static::downloadVehicleQrCodes();
+                    })
+                    ->visible(function () {
+                        // Check if user has vehicles with QR codes
+                        $companyId = Auth::user()->company_account_id;
+                        $vehiclesWithQr = Vehicle::where('company_account_id', $companyId)
+                            ->whereNotNull('qr_code')
+                            ->count();
+                        return $vehiclesWithQr > 0;
+                    }),
+            ])
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\ViewAction::make(),
@@ -398,6 +454,47 @@ class VehicleResource extends Resource
                         }),
                 ]),
             ]);
+    }
+    
+    /**
+     * Download QR codes for all vehicles in a PDF.
+     * Following the Python logic from the provided code.
+     */
+    public static function downloadVehicleQrCodes()
+    {
+        $companyId = Auth::user()->company_account_id;
+        
+        // Get vehicles with QR codes
+        $vehicles = Vehicle::where('company_account_id', $companyId)
+            ->whereNotNull('qr_code')
+            ->get();
+            
+        if ($vehicles->isEmpty()) {
+            Notification::make()
+                ->title('Aucun QR code trouvé')
+                ->body('Aucun véhicule avec un QR code n\'a été trouvé.')
+                ->warning()
+                ->send();
+            return;
+        }
+        
+        // Create HTML content for PDF
+$html = view('pdf.vehicle-qr-codes', ['vehicles' => $vehicles])->render();        
+        // Generate PDF
+        $pdf = Pdf::loadHTML($html)
+            ->setPaper('a4', 'portrait')
+            ->setOption('margin-top', 20)
+            ->setOption('isRemoteEnabled', true)
+            ->setOption('margin-bottom', 20)
+            ->setOption('margin-left', 20)
+            ->setOption('margin-right', 20);
+        
+        // Download the PDF
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, 'vehicle_qr_codes.pdf', [
+            'Content-Type' => 'application/pdf',
+        ]);
     }
     
     public static function getRelations(): array
