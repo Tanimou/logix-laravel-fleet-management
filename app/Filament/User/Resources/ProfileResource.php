@@ -8,7 +8,9 @@ use App\Models\Vehicle;
 use App\Models\Module;
 use App\Models\Subscription;
 use Filament\Forms\Form;
-use Filament\Forms;
+use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\{
     Section,
     Grid,
@@ -152,8 +154,46 @@ class ProfileResource extends Resource
                                         ->columns(2),
                                 ]),
                         ]),
-                        
-                    // Tab 3: Vehicles
+                        Tabs\Tab::make('Rapport')
+                            ->icon('heroicon-o-document-text')
+                            ->schema([
+                                Section::make('Rapports visibles')
+                                    ->schema([
+                                        Select::make('visible_reports')
+                                            ->label('Rapports à afficher')
+                                            ->multiple()
+                                            ->searchable()
+                                            ->helperText('Sélectionnez les rapports que ce profil peut voir')
+                                            ->options(function (): array {
+                                                $allResources = Filament::getResources();
+                                                $groupedResources = collect($allResources)
+                                                    ->groupBy(fn ($resource) => $resource::getNavigationGroup() ?: '');
+
+                                                Log::info('Grouped resources by navigation group:', [
+                                                    'groups' => $groupedResources->keys()->toArray(),
+                                                ]);
+
+                                                $rapportItems = $groupedResources->get('Rapports', collect())
+                                                    ->flatMap(function ($resource) {
+                                                        $items = $resource::getNavigationItems();
+                                                        usort($items, fn ($a, $b) => $a->getSort() <=> $b->getSort());
+                                                        return $items;
+                                                    });
+
+                                                if ($rapportItems->isNotEmpty()) {
+                                                    Log::info('Found "Rapports" group with items:', [
+                                                        'items' => $rapportItems,
+                                                    ]);
+                                                    return $rapportItems->mapWithKeys(function ($item) {
+                                                        $label = $item->getLabel();
+                                                        return [$label => $label];
+                                                    })->toArray();
+                                                }
+
+                                                return [];
+                                            }),
+                                    ]),
+                            ]),
                     Tabs\Tab::make('Véhicules')
                         ->icon('heroicon-o-truck')
                         ->schema([
