@@ -27,7 +27,7 @@ class SyncYangoData extends Command
     /* ----------------------------------------------------------------- */
 
     private const YANGO_LIMIT   = 500;   // nombre d’ordres par appel
-    private const API_ENDPOINT  = 'https://fleet-api.taxi.yandex.net/v2/parks/orders/list'; // Config::YANGO_API_URL
+    private string $apiEndpoint; // Config::YANGO_API_URL
     private const LOG_CHANNEL   = 'yango_trip'; // configurez-le dans logging.php
 
     /** @var Client */
@@ -37,6 +37,7 @@ class SyncYangoData extends Command
     {
         parent::__construct();
         $this->http = new Client(['timeout' => 20]);
+        $this->apiEndpoint = config('services.yango.api_url');
     }
 
     /* ----------------------------------------------------------------- */
@@ -142,8 +143,7 @@ class SyncYangoData extends Command
             if ($cursor) {
                 $body['cursor'] = $cursor;
             }
-
-            $response = $this->http->post(self::API_ENDPOINT, [
+            $response = $this->http->post($this->apiEndpoint, [
                 'headers' => [
                     'X-API-Key'     => $apiKey,
                     'X-Client-ID'   => $clientId,
