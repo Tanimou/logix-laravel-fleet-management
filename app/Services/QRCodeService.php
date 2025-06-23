@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Storage;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Str;
 use Throwable;
+use Illuminate\Support\Facades\Log;
 
 class QRCodeService
 {
@@ -22,12 +23,25 @@ class QRCodeService
         $filename ??= $data["plate_number"]; // Utiliser le numéro de plaque ou un random
         $path       = "{$filename}.png";
 
+        // Ajoute id et plate_number dans le contenu QR si possible
+        if (is_array($data)) {
+            if (isset($data['id'])) {
+            $qrcode_content['id'] = str_replace('"', "'", $data['id']);
+            }
+            if (isset($data['plate_number'])) {
+            $qrcode_content['plate_number'] = $data['plate_number'];
+            }
+        } else {
+            $qrcode_content = [
+            'id' => null,
+            'plate_number' => $filename,
+            ];
+        }
         try {
             // 1) Génération de l'image en buffer
             $pngData = QrCode::format('png')
-                ->errorCorrection('L')
                 ->size(300)
-                ->generate(is_array($data) ? json_encode($data) : (string) $data);
+                ->generate("{'id':'{$qrcode_content['id']}','plate_number':'{$qrcode_content['plate_number']}'}");
 
             // 2) Sauvegarde via le Storage Laravel
             Storage::disk($disk)->put($path, $pngData);
