@@ -21,18 +21,18 @@ class QRCodeService
     {
         $filename ??= $data["plate_number"]; // Utiliser le numéro de plaque ou un random
         $path       = "{$filename}.png";
+
         // Ajoute id et plate_number dans le contenu QR si possible
         if (is_array($data)) {
             if (isset($data['id'])) {
-            $qrcode_content['vehicle_id'] = $data['id'];
-
+            $qrcode_content['id'] = str_replace('"', "'", $data['id']);
             }
             if (isset($data['plate_number'])) {
             $qrcode_content['plate_number'] = $data['plate_number'];
             }
         } else {
             $qrcode_content = [
-            'vehicle_id' => null,
+            'id' => null,
             'plate_number' => $filename,
             ];
         }
