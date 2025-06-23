@@ -247,6 +247,10 @@ class VehicleResource extends Resource
                     ->disk('public')
                     ->height(100)
                     ->width(100)
+                     ->extraImgAttributes([
+        'style' => 'image-rendering:pixelated',   // gomme l’aliasing
+        'alt'   => 'QR code véhicule',
+    ])
                     ->square(),
                 
                 TextColumn::make('status')
