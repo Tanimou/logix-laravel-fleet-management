@@ -32,7 +32,71 @@ class ReparationReportResource extends Resource
     {
         return 'Rapport de réparation';
     }
-    
+        public static function getNavigationIcon(): ?string
+    {
+        $user = Auth::user();
+        $user_profile = $user->profile;
+        $visible_reports = $user_profile ? $user_profile->visible_reports : [];
+
+
+        if (in_array('Rapport de réparation', $visible_reports) || $user->is_super_user) {
+            return 'heroicon-o-wrench';
+        }
+
+        return null;
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        $user = Auth::user();
+        $user_profile = $user->profile;
+        $visible_reports = $user_profile ? $user_profile->visible_reports : [];
+
+
+        if (in_array('Rapport de réparation', $visible_reports) || $user->is_super_user) {
+            return 'Rapports';
+        }
+
+        return null;
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        $user = Auth::user();
+        $user_profile = $user->profile;
+        $visible_reports = $user_profile ? $user_profile->visible_reports : [];
+
+
+        if (in_array('Rapport de réparation', $visible_reports) || $user->is_super_user) {
+            return 'Rapport de réparation';
+        }
+
+        return '';
+    }
+
+    public static function getNavigationSort(): ?int
+    {
+        $user = Auth::user();
+        $user_profile = $user->profile;
+        $visible_reports = $user_profile ? $user_profile->visible_reports : [];
+
+
+        if (in_array('Rapport de réparation', $visible_reports) || $user->is_super_user) {
+            return 1;
+        }
+
+        return null;
+    }
+
+    public static function canViewAny(): bool
+    {
+        $user = Auth::user();
+        $user_profile = $user->profile;
+        $visible_reports = $user_profile ? $user_profile->visible_reports : [];
+
+
+        return in_array('Rapport de réparation', $visible_reports) || $user->is_super_user;
+    }
     public static function form(Form $form): Form
     {
         return $form

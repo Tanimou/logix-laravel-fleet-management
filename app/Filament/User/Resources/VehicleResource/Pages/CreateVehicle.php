@@ -9,6 +9,7 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Profile;
 use Illuminate\Support\Facades\Log;
+use App\Services\QRCodeService;
 
 class CreateVehicle extends CreateRecord
 {
@@ -19,27 +20,24 @@ class CreateVehicle extends CreateRecord
         // Get the company_account_id from the authenticated user
         $user = Auth::user();
         $data['company_account_id'] = $user->company_account_id;
-        
+        $data["plate_number"] = $data["plate_number"] ?? $data["temporary_plate_number"];
+        $data["temporary_plate_number"] = $data["temporary_plate_number"] ?? ""; // Clear temporary plate number if set
         // Generate QR code content
-        $qrContent = 'Vehicle Plate: ' . $data['plate_number'];
-
-        // Generate the QR image
-        $qrImage = QrCode::format('png')->size(300)->generate($qrContent);
-
-        // Create a unique filename
-        $filename = 'qr-' . uniqid() . '.png';
-        
-        // Store the file in public disk
-        Storage::disk('public')->put($filename, $qrImage);
-
-        // Store the filename in the database
-        $data['qr_code'] = $filename;
+        $qrCodeService = new QRCodeService();
         
         // Set default status and active state
         $data['status'] = 'Disponible';
         $data['is_active'] = true;
         $data['created_at'] = now();
-        
+        $qrPath = $qrCodeService->generateQrCode($data, $data["plate_number"], "public");
+        if ($qrPath) {
+            $data['qr_code'] = $qrPath; // Store the path to the QR code image
+        } else {
+            Log::error('Failed to generate QR code for vehicle', [
+                'plate_number' => $data['plate_number'],
+                'user_id' => $user->id
+            ]);
+        }
         return $data;
     }
     

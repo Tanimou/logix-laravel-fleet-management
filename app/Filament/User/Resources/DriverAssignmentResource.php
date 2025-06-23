@@ -24,7 +24,7 @@ class DriverAssignmentResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-key';
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
     protected static ?string $navigationLabel = 'Affectation de conducteurs';
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 40;
     public static function getPluralModelLabel(): string
     {
         return 'Affectation de conducteurs';

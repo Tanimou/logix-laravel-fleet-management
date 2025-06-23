@@ -61,5 +61,8 @@ return [
     'tracksafe' => [
         'api_url' => env('TRACKSAFE_API_URL', "https://8.219.215.106"),
     ],
+    'yango' => [
+        'api_url' => env('YANGO_API_URL', 'https://fleet-api.taxi.yandex.net/v2/parks/orders/list'),
+    ],
 
 ];

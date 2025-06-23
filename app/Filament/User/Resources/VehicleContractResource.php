@@ -7,7 +7,8 @@ use App\Models\VehicleContract;
 use App\Models\Vehicle;
 use App\Models\Fleet;
 use App\Services\LoggingService;
-use Filament\Forms;
+use App\Services\VehicleAvailabilityService;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Hidden;
@@ -29,6 +30,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Facades\Log;
+
 
 class VehicleContractResource extends Resource
 {
@@ -37,11 +40,13 @@ class VehicleContractResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
     protected static ?string $navigationGroup = 'Gestion de flotte';
     protected static ?string $navigationLabel = 'Contrats de véhicules';
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 30;
+    
     public static function getPluralModelLabel(): string
     {
         return 'Contrat de véhicule';
     }
+    
     public static function form(Form $form): Form
     {
         return $form->schema([
@@ -86,13 +91,16 @@ class VehicleContractResource extends Resource
                                                 ->label('Montant minimum')
                                                 ->numeric()
                                                 ->minValue(0)
-                                                ->visible(fn () => Auth::user()->is_super_user),
+                                                ->visible(fn () => Auth::user()->is_super_user)
+                                                ->required(fn () => Auth::user()->is_super_user),
 
                                             TextInput::make('maximum_amount')
                                                 ->label('Montant maximum')
                                                 ->numeric()
                                                 ->minValue(fn (callable $get) => $get('minimum_amount') ?: 0)
-                                                ->visible(fn () => Auth::user()->is_super_user),
+                                                ->visible(fn () => Auth::user()->is_super_user)
+                                                ->required(fn () => Auth::user()->is_super_user),
+                                                
                                         ]),
                                 ]),
                         ]),
@@ -102,6 +110,26 @@ class VehicleContractResource extends Resource
                         ->schema([
                             Section::make()
                                 ->schema([
+                                    Checkbox::make('select_all_vehicles')
+                                        ->label('Sélectionner tous les véhicules')
+                                        ->live()
+                                        ->afterStateUpdated(function ($state, callable $set, $record) {
+                                            if ($state) {
+                                                // Get current contract ID if editing
+                                                $currentContractId = $record?->id;
+                                                Log::info('Current Contract ID:', ['id' => $currentContractId]);
+                                                // Get all available vehicles
+                                                $availableVehicles = VehicleAvailabilityService::getAvailableVehicles($currentContractId);
+                                                $allVehicleIds = $availableVehicles->pluck('id')->toArray();
+                                                
+                                                $set('selected_vehicles', $allVehicleIds);
+                                            } else {
+                                                // If unchecked, clear selection
+                                                $set('selected_vehicles', []);
+                                            }
+                                        })
+                                        ->dehydrated(false), // Don't save this field to the database
+
                                     Select::make('selected_vehicles')
                                         ->label('Sélectionner des véhicules')
                                         ->multiple()
@@ -109,64 +137,21 @@ class VehicleContractResource extends Resource
                                         ->searchable()
                                         ->preload()
                                         ->getOptionLabelsUsing(function ($values) {
-                                            // Get the vehicles with these IDs
-                                            $vehicles = Vehicle::whereIn('id', $values)->get();
-                                            $labels = [];
-                                            
-                                            // Map IDs to plate numbers
-                                            foreach ($vehicles as $vehicle) {
-                                                $plateNumber = $vehicle->plate_number === 'PNP'
-                                                    ? $vehicle->temporary_plate_number
-                                                    : $vehicle->plate_number;
-                                                
-                                                $labels[$vehicle->id] = $plateNumber;
-                                            }
-                                            
-                                            return $labels;
+                                            return VehicleAvailabilityService::getVehicleOptionLabels($values);
                                         })
-                                        ->options(function () {
-                                            // Get current user's company account
-                                            $user = Auth::user();
-                                            $companyAccountId = $user->company_account_id;
+                                        ->options(function ($record) {
+                                            // Get current contract ID if editing
+                                            $currentContractId = $record?->id;
+                                            Log::info('Current Contract ID:', ['id' => $currentContractId]);
 
-                                            // Start with vehicles for this company
-                                            $query = Vehicle::where('company_account_id', $companyAccountId)
-                                                ->where('is_active', true);
-
-                                            // If user is not super_user, filter by user's profile vehicles
-                                            if (!$user->is_super_user && $user->profile_id && !empty($user->profile->vehicles)) {
-                                                $vehicleIds = $user->profile->vehicles;
-                                                $query->whereIn('id', $vehicleIds);
+                                            return VehicleAvailabilityService::getAvailableVehicleOptions($currentContractId);
+                                        })
+                                        ->live()
+                                        ->afterStateUpdated(function ($state, callable $set) {
+                                            // Update the select all checkbox state based on selection
+                                            if (empty($state)) {
+                                                $set('select_all_vehicles', false);
                                             }
-
-                                            // Get vehicles already in active contracts
-                                            $fleets = Fleet::whereHas('vehicleContract', function($query) {
-                                                $query->whereIn('status', ['active', 'draft']);
-                                            })->get();
-
-                                            $unavailableVehicleIds = [];
-                                            foreach ($fleets as $fleet) {
-                                                $unavailableVehicleIds = array_merge($unavailableVehicleIds, $fleet->vehicle_ids);
-                                            }
-
-                                            // Exclude vehicles in active contracts
-                                            if (!empty($unavailableVehicleIds)) {
-                                                $query->whereNotIn('id', $unavailableVehicleIds);
-                                            }
-
-                                            // Get the vehicles and format for select
-                                            $vehicles = $query->get();
-                                            $options = [];
-                                            
-                                            foreach ($vehicles as $vehicle) {
-                                                $plateNumber = $vehicle->plate_number === 'PNP' 
-                                                    ? $vehicle->temporary_plate_number 
-                                                    : $vehicle->plate_number;
-                                                    
-                                                $options[$vehicle->id] = $plateNumber;
-                                            }
-                                            
-                                            return $options;
                                         }),
                                 ]),
                         ]),
@@ -382,25 +367,23 @@ class VehicleContractResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
+        // Update contract statuses before querying
+        VehicleAvailabilityService::updateContractStatuses();
+        
         $query = parent::getEloquentQuery();
         $user = Auth::user();
-        // Update contract statuses based on dates
-        $now = Carbon::now();
+        
         $fleets = Fleet::where('company_account_id', $user->company_account_id)
             ->get();
         $contractIds = $fleets->pluck('vehicle_contract_id')->filter()->unique()->toArray();
+        
         if (!empty($contractIds)) {
             $query->whereIn('id', $contractIds);
-                 // ->where('contract_end_date', '<', $now)
-                  //->whereNotIn('status', ['draft', 'inactive'])
-                  //->update(['status' => 'expired']);
         } else {
             // If no fleets, return empty query
             $query->whereRaw('0 = 1');
         }
         
-         // Update expired contracts
-                     
         return $query;
     }
 }
