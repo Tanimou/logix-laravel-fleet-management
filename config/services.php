@@ -43,7 +43,7 @@ return [
         'key' => env('BREVO_API_KEY'),
     ],
     'wave' => [
-        'url' => env('WAVE_API_URL'),
+        'url' => env('WAVE_API_URL','https://api.wave.com'),
     ],
     'rest_endpoint' => [
         'url' => env('REST_ENDPOINT_URL', 'https://logix-dev.x-re-africa.com/api'),
