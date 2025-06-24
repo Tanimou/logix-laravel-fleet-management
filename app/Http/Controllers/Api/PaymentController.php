@@ -429,4 +429,54 @@ class PaymentController extends Controller
             return response()->json(['error' => 'Error when renewing transaction: ' . $e->getMessage()], 500);
         }
     }
+
+    public function getVehicleContractAmountRange(Request $request)
+    {
+        $driver = Auth::user();
+
+    // 1. Find the active driver assignment
+    $driverAssignment = \App\Models\DriverAssignment::where('driver_id', $driver->id)
+        ->where('status', 'active')
+        ->first();
+
+    if (!$driverAssignment) {
+        return response()->json([
+            'message' => "Affectation non trouvée pour le conducteur {$driver->full_name}",
+            'status' => 'error',
+        ], 403);
+    }
+
+    // 2. Find the latest active or expired fleet for this vehicle and company
+    $fleet = \App\Models\Fleet::where('company_account_id', $driver->company_account_id)
+        ->whereJsonContains('vehicle_ids', $driverAssignment->vehicle_id)
+        ->orderByRaw("FIELD(status, 'active', 'expired')") // Prioritize active, then expired
+        ->orderByDesc('created_at')
+        ->first();
+
+    if (!$fleet) {
+        return response()->json([
+            'message' => 'Contrat non défini pour le véhicule',
+            'status' => 'error',
+        ], 403);
+    }
+
+    // 3. Get the contract
+    $contract = \App\Models\VehicleContract::find($fleet->vehicle_contract_id);
+
+    if (!$contract) {
+        return response()->json([
+            'message' => 'Contrat non défini pour le véhicule',
+            'status' => 'error',
+        ], 403);
+    }
+
+    return response()->json([
+        'message' => 'Montant du contrat récupéré avec succès',
+        'status' => 'success',
+        'data' => [
+            'minimum_amount' => $contract->minimum_amount,
+            'maximum_amount' => $contract->maximum_amount,
+        ],
+    ]);
+}
 }
