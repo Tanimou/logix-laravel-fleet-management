@@ -7,6 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
+use App\Models\DriverAssignment;
+use App\Models\Fleet;
+use App\Models\VehicleContract;
 
 class PaymentController extends Controller
 {
@@ -27,7 +30,7 @@ class PaymentController extends Controller
                 $vehicle_label = $vehicle && $vehicle->plate_number !== 'PNP' ? $vehicle->plate_number : ($vehicle ? $vehicle->temporary_plate_number : null);
                 $remainder_dict = [
                     'id' => $remainder->id,
-                    'amount' => $remainder->amount,
+                    'amount' => (int) $remainder->amount,
                     'status' => $remainder->status,
                     'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y H:i:s') : null,
                     'payment_id' => $remainder->payment_id,
@@ -36,8 +39,8 @@ class PaymentController extends Controller
             }
             $results[] = [
                 'id' => $transaction ? $transaction->id : null,
-                'pay_amount' => $payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount,
-                'left_amount' => $payment->left_amount,
+                'pay_amount' => (int) $payment->pay_amount == 0 ? (int) $payment->left_amount : (int) $payment->pay_amount,
+                'left_amount' => (int) $payment->left_amount,
                 'payment_reference' => $payment->payment_reference,
                 'payment_method' => $payment->payment_method,
                 'created_at' => $payment->payment_date,
@@ -473,8 +476,8 @@ class PaymentController extends Controller
         'message' => 'Montant du contrat récupéré avec succès',
         'status'  => 'success',
         'data'    => [
-            'minimum_amount' => $contract->minimum_amount,
-            'maximum_amount' => $contract->maximum_amount,
+            'minimum_amount' => (int) $contract->minimum_amount,
+            'maximum_amount' => (int) $contract->maximum_amount,
         ],
     ]);
 }
