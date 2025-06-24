@@ -15,6 +15,7 @@ Route::middleware('auth:sanctum')->get('/drivers/transactions', [\App\Http\Contr
 Route::middleware('auth:sanctum')->get('/drivers/remainders', [\App\Http\Controllers\Api\PaymentController::class, 'getDriverRemainders']);
 Route::middleware('auth:sanctum')->post('/drivers/remainders/pay', [\App\Http\Controllers\Api\PaymentController::class, 'payRemainders']);
 Route::get('/drivers/payments/regenerate_url/{id}', [\App\Http\Controllers\Api\PaymentController::class, 'regeneratePaymentUrl']);
+Route::middleware('auth:sanctum')->get('/vehicle/contract/amount-range', [\App\Http\Controllers\Api\PaymentController::class, 'getVehicleContractAmountRange']);
 Route::get('/payments/success', [\App\Http\Controllers\Api\PaymentController::class, 'paymentSuccess']);
 Route::get('/payments/error', [\App\Http\Controllers\Api\PaymentController::class, 'paymentError']);
 Route::post('/payment/webhook', [\App\Http\Controllers\Api\PaymentController::class, 'waveWebhook']);
