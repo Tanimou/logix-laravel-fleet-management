@@ -41,7 +41,7 @@ class QRCodeService
             // 1) Génération de l'image en buffer
             $pngData = QrCode::format('png')
                 ->size(300)
-                ->generate("{'id':'{$qrcode_content['id']}','plate_number':'{$qrcode_content['plate_number']}'}}");
+                ->generate("{'id':'{$qrcode_content['id']}','plate_number':'{$qrcode_content['plate_number']}'}");
 
             // 2) Sauvegarde via le Storage Laravel
             Storage::disk($disk)->put($path, $pngData);
