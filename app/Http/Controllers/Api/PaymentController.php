@@ -7,6 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
+use App\Models\DriverAssignment;
+use App\Models\Fleet;
+use App\Models\VehicleContract;
 
 class PaymentController extends Controller
 {
@@ -473,8 +476,8 @@ class PaymentController extends Controller
         'message' => 'Montant du contrat récupéré avec succès',
         'status'  => 'success',
         'data'    => [
-            'minimum_amount' => $contract->minimum_amount,
-            'maximum_amount' => $contract->maximum_amount,
+            'minimum_amount' => (int) $contract->minimum_amount,
+            'maximum_amount' => (int) $contract->maximum_amount,
         ],
     ]);
 }
