@@ -30,7 +30,7 @@ class PaymentController extends Controller
                 $vehicle_label = $vehicle && $vehicle->plate_number !== 'PNP' ? $vehicle->plate_number : ($vehicle ? $vehicle->temporary_plate_number : null);
                 $remainder_dict = [
                     'id' => $remainder->id,
-                    'amount' => (float) $remainder->amount,
+                    'amount' => (double) $remainder->amount,
                     'status' => $remainder->status,
                     'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y H:i:s') : null,
                     'payment_id' => $remainder->payment_id,
@@ -39,8 +39,8 @@ class PaymentController extends Controller
             }
             $results[] = [
                 'id' => $transaction ? $transaction->id : null,
-                'pay_amount' => (float) $payment->pay_amount == 0 ? (float) $payment->left_amount : (float) $payment->pay_amount,
-                'left_amount' => (float) $payment->left_amount,
+                'pay_amount' => (double) $payment->pay_amount == 0 ? (double) $payment->left_amount : (double) $payment->pay_amount,
+                'left_amount' => (double) $payment->left_amount,
                 'payment_reference' => $payment->payment_reference,
                 'payment_method' => $payment->payment_method,
                 'created_at' => $payment->payment_date,
