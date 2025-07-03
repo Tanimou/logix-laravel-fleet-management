@@ -32,7 +32,7 @@ class PaymentController extends Controller
                 : ($vehicle ? $vehicle->temporary_plate_number : null);
             $remainder_dict = [
                 'id' => $remainder->id,
-                'amount' => number_format((float) $remainder->amount, 1, '.', '') * 1,
+                'amount' => $remainder->amount,
                 'status' => $remainder->status,
                 'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y H:i:s') : null,
                 'payment_id' => $remainder->payment_id,
@@ -41,8 +41,8 @@ class PaymentController extends Controller
         }
         $results[] = [
             'id' => $transaction ? $transaction->id : null,
-            'pay_amount' => number_format((float) ($payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount), 1, '.', '') * 1,
-            'left_amount' => number_format((float) $payment->left_amount, 1, '.', '') * 1,
+            'pay_amount' =>  ($payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount),
+            'left_amount' => $payment->left_amount,
             'payment_reference' => $payment->payment_reference,
             'payment_method' => $payment->payment_method,
             'created_at' => $payment->payment_date,
@@ -51,14 +51,7 @@ class PaymentController extends Controller
             'transaction_status' => $payment->status,
             'when_expires' => $transaction && $transaction->when_expires ? $transaction->when_expires : "",
             'when_completed' => $transaction && $transaction->when_completed ? $transaction->when_completed : "",
-            'remainder' => $remainder_dict ? [
-                'id' => $remainder_dict['id'],
-                'amount' => number_format((float) $remainder_dict['amount'], 1, '.', '') * 1,
-                'status' => $remainder_dict['status'],
-                'remainder_date' => $remainder_dict['remainder_date'],
-                'payment_id' => $remainder_dict['payment_id'],
-                'vehicle' => $remainder_dict['vehicle'],
-            ] : null,
+            'remainder' => $remainder_dict ? $remainder_dict : null,
         ];
     }
     usort($results, function ($a, $b) {
