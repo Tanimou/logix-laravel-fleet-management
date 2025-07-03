@@ -34,15 +34,15 @@ class PaymentController extends Controller
                 'id' => $remainder->id,
                 'amount' => $remainder->amount,
                 'status' => $remainder->status,
-                'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y H:i:s') : null,
+                //'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y') : null,
                 'payment_id' => $remainder->payment_id,
                 'vehicle' => $vehicle_label,
             ];
         }
         $results[] = [
             'id' => $transaction ? $transaction->id : null,
-            'pay_amount' =>  (float) ($payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount),
-            'left_amount' => (float) $payment->left_amount,
+            'pay_amount' =>   ($payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount),
+            'left_amount' =>  round(floatval($payment->left_amount), 2),
             'payment_reference' => $payment->payment_reference,
             'payment_method' => $payment->payment_method,
             'created_at' => $payment->payment_date,
@@ -61,7 +61,7 @@ class PaymentController extends Controller
         'message' => 'Transactions successfull',
         'status' => 'success',
         'data' => $results,
-    ], 200);
+    ], 200,[], JSON_PRESERVE_ZERO_FRACTION | JSON_NUMERIC_CHECK);
 }
 
     public function getDriverRemainders()
