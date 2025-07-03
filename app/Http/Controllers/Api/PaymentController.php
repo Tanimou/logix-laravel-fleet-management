@@ -46,7 +46,7 @@ class PaymentController extends Controller
             'left_amount' =>  round(floatval($payment->left_amount), 2),
             'payment_reference' => $payment->payment_reference,
             'payment_method' => $payment->payment_method,
-            'created_at' => $payment->payment_date,
+            'created_at' => Carbon::parse($payment->created_at)->format('d-m-Y H:i:s'),
             'status' => $payment->status,
             'wave_launch_url' => $transaction ? $transaction->wave_launch_url : '',
             'transaction_status' => $payment->status,
