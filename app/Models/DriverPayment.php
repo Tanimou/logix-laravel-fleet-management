@@ -63,4 +63,19 @@ class DriverPayment extends BaseModel implements AuditableContract
     {
         return $this->hasMany(DriverAppTransaction::class, 'payment_id');
     }
+
+    public function toArray()
+{
+    $array = parent::toArray();
+    
+    // Convert decimal strings to floats for JSON
+    if (isset($array['pay_amount'])) {
+        $array['pay_amount'] = (float) $array['pay_amount'];
+    }
+    if (isset($array['left_amount'])) {
+        $array['left_amount'] = (float) $array['left_amount'];
+    }
+    
+    return $array;
+}
 }
