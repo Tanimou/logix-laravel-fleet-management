@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Http;
 use App\Models\DriverAssignment;
 use App\Models\Fleet;
 use App\Models\VehicleContract;
+use Carbon\Carbon;
 
 class PaymentController extends Controller
 {
@@ -34,7 +35,7 @@ class PaymentController extends Controller
                 'id' => $remainder->id,
                 'amount' => $remainder->amount,
                 'status' => $remainder->status,
-                //'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y') : null,
+                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('d-m-Y H:i:s') : "",
                 'payment_id' => $remainder->payment_id,
                 'vehicle' => $vehicle_label,
             ];
@@ -49,8 +50,9 @@ class PaymentController extends Controller
             'status' => $payment->status,
             'wave_launch_url' => $transaction ? $transaction->wave_launch_url : '',
             'transaction_status' => $payment->status,
-            'when_expires' => $transaction && $transaction->when_expires ? $transaction->when_expires : "",
-            'when_completed' => $transaction && $transaction->when_completed ? $transaction->when_completed : "",
+            // Modified: formatting the date with Carbon
+            'when_expires' => $transaction && $transaction->when_expires ? Carbon::parse($transaction->when_expires)->format('d-m-Y H:i:s') : "",
+            'when_completed' => $transaction && $transaction->when_completed ? Carbon::parse($transaction->when_completed)->format('d-m-Y H:i:s') : "",
             'remainder' => $remainder_dict ? $remainder_dict : null,
         ];
     }
