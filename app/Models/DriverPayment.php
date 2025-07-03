@@ -36,8 +36,8 @@ class DriverPayment extends BaseModel implements AuditableContract
         'user_id' => 'string',
         'minimum_amount' => 'integer',
         'maximum_amount' => 'integer',
-        'pay_amount' => 'double',
-        'left_amount' => 'double',
+        'pay_amount' => 'decimal:2',
+        'left_amount' => 'decimal:2',
     ];
 
     protected static function boot()
