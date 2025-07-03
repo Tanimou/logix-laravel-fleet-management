@@ -41,8 +41,8 @@ class PaymentController extends Controller
         }
         $results[] = [
             'id' => $transaction ? $transaction->id : null,
-            'pay_amount' =>  ($payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount),
-            'left_amount' => $payment->left_amount,
+            'pay_amount' =>  (float) ($payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount),
+            'left_amount' => (float) $payment->left_amount,
             'payment_reference' => $payment->payment_reference,
             'payment_method' => $payment->payment_method,
             'created_at' => $payment->payment_date,
