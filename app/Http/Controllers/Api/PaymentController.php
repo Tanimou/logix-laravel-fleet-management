@@ -246,6 +246,10 @@ class PaymentController extends Controller
 
     public function waveWebhook(Request $request)
     {
+        Log::info('Wave webhook received', [
+            'headers' => $request->headers->all(),
+            'body' => $request->getContent(),
+        ]);
         $raw_body = $request->getContent();
         $received_signature = $request->header('Wave-Signature');
         $settings = \App\Models\CompanyAccountSettings::whereNotNull('settings->wave_params')->get();
@@ -281,8 +285,15 @@ class PaymentController extends Controller
     {
         $event_type = $event['type'] ?? null;
         $data = $event['data'] ?? [];
+        Log::info('Wave webhook event received', [
+            'event_type' => $event_type,
+            'data' => $data,
+        ]);
         if ($event_type === 'checkout.session.completed') {
             $wave_transaction_id = $data['id'] ?? null;
+            Log::info('Processing payment success for transaction', [
+                'wave_transaction_id' => $wave_transaction_id,
+            ]);
             $transaction = \App\Models\DriverAppTransaction::where('wave_transaction_id', $wave_transaction_id)->first();
             if ($transaction->status == 'completed') {
                 return response()->json(['message' => 'Transaction already completed'], 400);
