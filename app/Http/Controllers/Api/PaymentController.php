@@ -35,7 +35,7 @@ class PaymentController extends Controller
                 'id' => $remainder->id,
                 'amount' => $remainder->amount,
                 'status' => $remainder->status,
-                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('d-m-Y H:i:s') : "",
+                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('D, d M Y H:i:s') . ' GMT' : "",
                 'payment_id' => $remainder->payment_id,
                 'vehicle' => $vehicle_label,
             ];
@@ -46,13 +46,13 @@ class PaymentController extends Controller
             'left_amount' =>  round(floatval($payment->left_amount), 2),
             'payment_reference' => $payment->payment_reference,
             'payment_method' => $payment->payment_method,
-            'created_at' => Carbon::parse($payment->created_at)->format('d-m-Y H:i:s'),
+            'created_at' => $payment->payment_date,
             'status' => $payment->status,
             'wave_launch_url' => $transaction ? $transaction->wave_launch_url : '',
             'transaction_status' => $payment->status,
             // Modified: formatting the date with Carbon
-            'when_expires' => $transaction && $transaction->when_expires ? Carbon::parse($transaction->when_expires)->format('d-m-Y H:i:s') : "",
-            'when_completed' => $transaction && $transaction->when_completed ? Carbon::parse($transaction->when_completed)->format('d-m-Y H:i:s') : "",
+            'when_expires' => $transaction && $transaction->when_expires ? Carbon::parse($transaction->when_expires)->format('D, d M Y H:i:s') . ' GMT' : "",
+            'when_completed' => $transaction && $transaction->when_completed ? Carbon::parse($transaction->when_completed)->format('D, d M Y H:i:s') . ' GMT' : "",
             'remainder' => $remainder_dict ? $remainder_dict : null,
         ];
     }
