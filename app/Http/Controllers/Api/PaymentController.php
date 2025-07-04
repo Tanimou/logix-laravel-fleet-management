@@ -89,7 +89,7 @@ class PaymentController extends Controller
             'data' => $transactions,
             'status' => 'success',
             'message' => 'Drivers remainders retrieval successfull',
-        ], 200);
+        ], 200, [], JSON_PRESERVE_ZERO_FRACTION | JSON_NUMERIC_CHECK);
     }
 
     public function payRemainders(Request $request)
