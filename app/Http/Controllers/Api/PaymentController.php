@@ -246,15 +246,14 @@ class PaymentController extends Controller
 
     public function waveWebhook(Request $request)
     {
-        Log::info('Wave webhook received', [
-            'headers' => $request->headers->all(),
-            'body' => $request->getContent(),
-        ]);
         $raw_body = $request->getContent();
+        Log::info('Raw body of the request', ['body' => $raw_body]);
         $received_signature = $request->header('Wave-Signature');
+        Log::info('received signature', ['signature' => $received_signature]);
         $settings = \App\Models\CompanyAccountSettings::whereNotNull('settings->wave_params')->get();
         foreach ($settings as $setting) {
             $webhook_secret = $setting->settings['wave_params']['wave_webhook_secret'] ?? null;
+            Log::info('Webhook secret', ['webhook_secret' => $webhook_secret]);
             if ($received_signature && $webhook_secret) {
                 if (!$this->validateWaveSignature($received_signature, $raw_body, $webhook_secret)) {
                     continue;
