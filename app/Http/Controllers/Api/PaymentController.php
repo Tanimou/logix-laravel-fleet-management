@@ -79,7 +79,7 @@ class PaymentController extends Controller
             return [
                 'id' => $remainder->id,
                 'amount' => $remainder->amount,
-                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('D, d M Y H:i:s') . ' GMT' : "",
+                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('d-M-Y H:i:s') : "",
                 'vehicle' => $vehicle_label,
                 'status' => $remainder->status,
                 'payment_id' => $remainder->payment_id,
