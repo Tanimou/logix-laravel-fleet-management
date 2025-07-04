@@ -79,7 +79,7 @@ class PaymentController extends Controller
             return [
                 'id' => $remainder->id,
                 'amount' => $remainder->amount,
-                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('d-M-Y H:i:s') : "",
+                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('d-m-Y H:i:s') : "",
                 'vehicle' => $vehicle_label,
                 'status' => $remainder->status,
                 'payment_id' => $remainder->payment_id,
@@ -247,13 +247,10 @@ class PaymentController extends Controller
     public function waveWebhook(Request $request)
     {
         $raw_body = $request->getContent();
-        Log::info('Raw body of the request', ['body' => $raw_body]);
         $received_signature = $request->header('Wave-Signature');
-        Log::info('received signature', ['signature' => $received_signature]);
         $settings = \App\Models\CompanyAccountSettings::whereNotNull('settings->wave_params')->get();
         foreach ($settings as $setting) {
             $webhook_secret = $setting->settings['wave_params']['wave_webhook_secret'] ?? null;
-            Log::info('Webhook secret', ['webhook_secret' => $webhook_secret]);
             if ($received_signature && $webhook_secret) {
                 // if (!$this->validateWaveSignature($received_signature, $raw_body, $webhook_secret)) {
                 //     continue;
@@ -284,15 +281,8 @@ class PaymentController extends Controller
     {
         $event_type = $event['type'] ?? null;
         $data = $event['data'] ?? [];
-        Log::info('Wave webhook event received', [
-            'event_type' => $event_type,
-            'data' => $data,
-        ]);
         if ($event_type === 'checkout.session.completed') {
             $wave_transaction_id = $data['id'] ?? null;
-            Log::info('Processing payment success for transaction', [
-                'wave_transaction_id' => $wave_transaction_id,
-            ]);
             $transaction = \App\Models\DriverAppTransaction::where('wave_transaction_id', $wave_transaction_id)->first();
             if ($transaction->status == 'completed') {
                 return response()->json(['message' => 'Transaction already completed'], 400);

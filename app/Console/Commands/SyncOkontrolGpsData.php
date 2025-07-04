@@ -55,19 +55,20 @@ class SyncOkontrolGpsData extends Command
                 continue;
             }
             $data = $response->json();
+            Log::info('Okontrol GPS data fetched successfully', ['data' => $data]);
             if (!isset($data['root']['VehicleData'])) continue;
             $vehicles = Vehicle::where('company_account_id', $company->id)
                 ->where('gps_vendor', $vendor->id)
                 ->get();
             $vehiclePlateNumbersDb = collect($vehicles)->mapWithKeys(function($vehicle) {
-                return [Str::upper($vehicle->plate_number) => $vehicle];
+                return [$this->normalizeString($vehicle->plate_number) => $vehicle];
             });
             $vehicleTempPlateNumbersDb = collect($vehicles)->mapWithKeys(function($vehicle) {
-                return [Str::upper($vehicle->temporary_plate_number) => $vehicle];
+                return [$this->normalizeString($vehicle->temporary_plate_number) => $vehicle];
             });
             foreach ($data['root']['VehicleData'] as $vehicleGpsData) {
-                $vehicleName = Str::upper($vehicleGpsData['Vehicle_Name']);
-                $vehicleNo = Str::upper($vehicleGpsData['Vehicle_No']);
+                $vehicleName = $this->normalizeString($vehicleGpsData['Vehicle_Name']);
+                $vehicleNo = $this->normalizeString($vehicleGpsData['Vehicle_No']);
                 $vehicle = $vehiclePlateNumbersDb->get($vehicleName)
                     ?: $vehicleTempPlateNumbersDb->get($vehicleName)
                     ?: $vehiclePlateNumbersDb->get($vehicleNo)
@@ -77,7 +78,7 @@ class SyncOkontrolGpsData extends Command
                     $gpsData = new VehicleGpsData([
                         'gps_time' => $vehicleGpsData['GPSActualTime'] ?? null,
                         'location' => $vehicleGpsData['Location'] ?? null,
-                        'odometer' => isset($vehicleGpsData['Odometer']) ? (float)$vehicleGpsData['Odometer'] : null,
+                        'odometer' => isset($vehicleGpsData['Odometer']) ? (int)$vehicleGpsData['Odometer'] : null,
                         'ign_status' => $vehicleGpsData['IGN'] ?? null,
                         'speed' => isset($vehicleGpsData['Speed']) ? (int)$vehicleGpsData['Speed'] : null,
                         'latitude' => isset($vehicleGpsData['Latitude']) ? (float)$vehicleGpsData['Latitude'] : null,
@@ -108,4 +109,12 @@ class SyncOkontrolGpsData extends Command
         $this->info('Okontrol GPS data sync completed.');
         return 0;
     }
+        protected function normalizeString($string)
+    {
+        $string = trim($string);
+        $string = preg_replace('/\s+/', '', $string);
+        $string = preg_replace('/[^\w]/', '', $string);
+        return strtoupper($string);
+    }
+
 }

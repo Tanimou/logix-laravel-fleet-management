@@ -100,14 +100,14 @@ class EditCompanyAccountSettings extends EditRecord
         // Sync okontrol parameters
         $existingOkontrol = $settings['okontrol_params'] ?? [];
         if (!is_array($existingOkontrol)) $existingOkontrol = [];
-        $existingOkontrol['okontrol_user'] = $data['okontrol_user'] ?? null;
-        $existingOkontrol['okontrol_password'] = $data['okontrol_password'] ?? null;
+        $existingOkontrol['user'] = $data['user'] ?? null;
+        $existingOkontrol['password'] = $data['password'] ?? null;
         $settings['okontrol_params'] = $existingOkontrol;
         
         // Sync fleeti parameters
         $existingFleeti = $settings['fleeti_params'] ?? [];
         if (!is_array($existingFleeti)) $existingFleeti = [];
-        $existingFleeti['fleeti_api_key'] = $data['fleeti_api_key'] ?? null;
+        $existingFleeti['x-api-key'] = $data['x-api-key'] ?? null;
         $existingFleeti['fleeti_timezone'] = $data['fleeti_timezone'] ?? null;
         $settings['fleeti_params'] = $existingFleeti;
 

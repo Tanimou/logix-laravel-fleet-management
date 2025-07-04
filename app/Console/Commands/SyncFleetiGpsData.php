@@ -54,14 +54,14 @@ class SyncFleetiGpsData extends Command
             if (!isset($data['results'])) continue;
             foreach ($data['results'] as $vehicleGpsData) {
                 $isFound = false;
-                $plateFleeti = Str::upper($vehicleGpsData['properties']['licensePlate']);
-                $tempPlateFleeti = Str::upper($vehicleGpsData['properties']['licensePlateUnformatted']);
+                $plateFleeti = $this->normalizeString($vehicleGpsData['properties']['licensePlate']);
+                $tempPlateFleeti = $this->normalizeString($vehicleGpsData['properties']['licensePlateUnformatted']);
                 $vehicles = Vehicle::where('company_account_id', $company->id)
                     ->where('gps_vendor', $gpsVendor->id)
                     ->get();
                 foreach ($vehicles as $vehicle) {
-                    $plate = Str::upper($vehicle->plate_number);
-                    $tempPlate = Str::upper($vehicle->temporary_plate_number);
+                    $plate = $this->normalizeString($vehicle->plate_number);
+                    $tempPlate = $this->normalizeString($vehicle->temporary_plate_number);
                     if (in_array($plateFleeti, [$plate, $tempPlate]) || in_array($tempPlateFleeti, [$plate, $tempPlate])) {
                         if (!empty($vehicleGpsData['gateways'])) {
                             $gateway = $vehicleGpsData['gateways'][0];
@@ -80,7 +80,7 @@ class SyncFleetiGpsData extends Command
                             $position = $gateway['state']['position'] ?? [];
                             $gpsData = new VehicleGpsData([
                                 'gps_time' => $position['updatedAt'] ?? null,
-                                'odometer' => $gateway['counters'][1]['value'] ?? null,
+                                'odometer' => (int) $gateway['counters'][1]['value'] ?? null,
                                 'ign_status' => $status,
                                 'speed' => $position['speed'] ?? null,
                                 'latitude' => $position['location']['latitude'] ?? null,
@@ -119,5 +119,13 @@ class SyncFleetiGpsData extends Command
         }
         $this->info('Fleeti GPS data sync completed.');
         return 0;
+    }
+
+        protected function normalizeString($string)
+    {
+        $string = trim($string);
+        $string = preg_replace('/\s+/', '', $string);
+        $string = preg_replace('/[^\w]/', '', $string);
+        return strtoupper($string);
     }
 }
