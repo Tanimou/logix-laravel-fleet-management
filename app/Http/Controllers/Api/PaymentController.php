@@ -234,33 +234,14 @@ class PaymentController extends Controller
 
     public function paymentSuccess()
     {
-        // Return a simple HTML page instead of a JSON response
-        return response("<!DOCTYPE html>
-<html lang='en'>
-<head>
-    <meta charset='UTF-8'>
-    <title>Success</title>
-</head>
-<body>
-    <h1>Success</h1>
-    <p>The operation a été un succès. Vous pouvez maintenant fermer cette page et retourner à l'application mobile</p>
-</body>
-</html>", 200)->header('Content-Type', 'text/html');
+        // Return the Blade view for payment success
+        return response()->view('payment.success');
     }
 
     public function paymentError()
     {
-        return response("<!DOCTYPE html>
-<html lang='en'>
-<head>
-    <meta charset='UTF-8'>
-    <title>Error</title>
-</head>
-<body>
-    <h1>Error</h1>
-    <p>Une erreur s'est produite lors du paiement. Veuillez réessayer plus tard.</p>
-</body>
-</html>", 200)->header('Content-Type', 'text/html');
+        // Return the Blade view for payment error
+        return response()->view('payment.error');
     }
 
     public function waveWebhook(Request $request)
