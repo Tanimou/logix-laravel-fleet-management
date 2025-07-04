@@ -234,14 +234,33 @@ class PaymentController extends Controller
 
     public function paymentSuccess()
     {
-        // TODO: Render a success page or return a JSON response
-        return response()->json(['message' => 'Payment success page', 'status' => 'success'], 200);
+        // Return a simple HTML page instead of a JSON response
+        return response("<!DOCTYPE html>
+<html lang='en'>
+<head>
+    <meta charset='UTF-8'>
+    <title>Success</title>
+</head>
+<body>
+    <h1>Success</h1>
+    <p>The operation a été un succès. Vous pouvez maintenant fermer cette page et retourner à l'application mobile</p>
+</body>
+</html>", 200)->header('Content-Type', 'text/html');
     }
 
     public function paymentError()
     {
-        // TODO: Render an error page or return a JSON response
-        return response()->json(['message' => 'Payment error page', 'status' => 'error'], 200);
+        return response("<!DOCTYPE html>
+<html lang='en'>
+<head>
+    <meta charset='UTF-8'>
+    <title>Error</title>
+</head>
+<body>
+    <h1>Error</h1>
+    <p>Une erreur s'est produite lors du paiement. Veuillez réessayer plus tard.</p>
+</body>
+</html>", 200)->header('Content-Type', 'text/html');
     }
 
     public function waveWebhook(Request $request)
