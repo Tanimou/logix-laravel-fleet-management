@@ -27,7 +27,13 @@ class DriverCheckInController extends Controller
 
             $vehicle = Vehicle::find($vehicle_id);
             $driver = Driver::find($driver->id);
-
+            Log::info('Driver Check-In Attempt', [
+                'driver_id' => $driver->id,
+                'vehicle_id' => $vehicle_id,
+                'lat' => $vehicule_lat,
+                'long' => $vehicule_long,
+                'check_date' => $check_date->toIso8601String(),
+            ]);
             if (!$driver) {
                 return response()->json(['message' => 'Chauffeur non trouvé', 'status' => 'error'], 404);
             }

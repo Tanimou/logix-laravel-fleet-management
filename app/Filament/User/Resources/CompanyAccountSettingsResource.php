@@ -138,8 +138,7 @@ class CompanyAccountSettingsResource extends Resource
                             // Remainder settings
                             TextInput::make('driver_remainder_max')
                                 ->label('Solde maximum')
-                                ->numeric()
-                                ->required(),
+                                ->numeric(),
                             
                             Toggle::make('driver_block_motor')
                                 ->label('Bloquer moteur si dépassement')
@@ -158,13 +157,11 @@ class CompanyAccountSettingsResource extends Resource
                         ->schema([
                             TimePicker::make('work_start_time')
                                 ->label('Heure de début')
-                                ->seconds(false)
-                                ->required(),
+                                ->seconds(false),
                                 
                             TimePicker::make('work_end_time')
                                 ->label('Heure de fin')
-                                ->seconds(false)
-                                ->required(),
+                                ->seconds(false),
                         ]),
                 ]);
         }
@@ -177,8 +174,7 @@ class CompanyAccountSettingsResource extends Resource
                 ->schema([
                     TextInput::make('speed_limit')
                         ->label('Limite de vitesse (km/h)')
-                        ->numeric()
-                        ->required(),
+                        ->numeric(),
                 ]);
         }
         
@@ -190,8 +186,7 @@ class CompanyAccountSettingsResource extends Resource
                 ->schema([
                     TextInput::make('mileage_threshold')
                         ->label('Seuil de kilométrage (km)')
-                        ->numeric()
-                        ->required(),
+                        ->numeric(),
                 ]);
         }
 
@@ -201,10 +196,10 @@ class CompanyAccountSettingsResource extends Resource
                 ->description('Configurations pour Okontrol')
                 ->collapsible()
                 ->schema([
-                    TextInput::make('okontrol_user')
+                    TextInput::make('user')
                         ->label('Utilisateur Okontrol'),
 
-                    TextInput::make('okontrol_password')
+                    TextInput::make('password')
                         ->label('Mot de passe Okontrol')
                         ->password(),
                 ]);
@@ -215,7 +210,7 @@ class CompanyAccountSettingsResource extends Resource
                 ->description('Configurations pour Fleeti')
                 ->collapsible()
                 ->schema([
-                    TextInput::make('fleeti_api_key')
+                    TextInput::make('x-api-key')
                     ->label('Clé API Fleeti')
                     ->password(),
 
@@ -344,13 +339,13 @@ class CompanyAccountSettingsResource extends Resource
         // 5. Handle Okontrol settings
         $okontrolParams = $parseJson($settings['okontrol_params'] ?? null);
         if (is_array($okontrolParams)) {
-            $data['okontrol_user'] = $okontrolParams['okontrol_user'] ?? '';
-            $data['okontrol_password'] = $okontrolParams['okontrol_password'] ?? '';
+            $data['user'] = $okontrolParams['user'] ?? '';
+            $data['password'] = $okontrolParams['password'] ?? '';
         }
         // 6. Handle Fleeti settings
         $fleetiParams = $parseJson($settings['fleeti_params'] ?? null);
         if (is_array($fleetiParams)) {
-            $data['fleeti_api_key'] = $fleetiParams['fleeti_api_key'] ?? '';
+            $data['x-api-key'] = $fleetiParams['x-api-key'] ?? '';
             $data['fleeti_timezone'] = $fleetiParams['fleeti_timezone'] ?? 'Europe/Paris';
         }
         // 7. Handle Optimum settings

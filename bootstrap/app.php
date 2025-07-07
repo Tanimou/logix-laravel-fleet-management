@@ -11,8 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
-    })
+  $middleware->validateCsrfTokens(except: [
+        'https://logix-dev.x-re-africa.com/payment/webhook',
+    ]);    
+})
     ->withExceptions(function (Exceptions $exceptions) {
         //
     })->create();
