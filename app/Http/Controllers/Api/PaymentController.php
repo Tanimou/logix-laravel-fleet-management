@@ -7,57 +7,64 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
+use App\Models\DriverAssignment;
+use App\Models\Fleet;
+use App\Models\VehicleContract;
+use Carbon\Carbon;
 
 class PaymentController extends Controller
 {
     public function getTransactions(Request $request)
-    {
-        $driver = Auth::user();
-        $driver_payments = \App\Models\DriverPayment::where('driver_id', $driver->id)->get();
-        $results = [];
-        foreach ($driver_payments as $payment) {
-            $remainder = \App\Models\Remainder::where('payment_id', $payment->id)->first();
-            $driver_app_transaction = \App\Models\DriverAppTransaction::where('payment_id', $payment->id)
-                ->orderByDesc('created_at')
-                ->first();
-            $transaction = $driver_app_transaction;
-            $remainder_dict = null;
-            if ($remainder) {
-                $vehicle = $remainder->vehicle;
-                $vehicle_label = $vehicle && $vehicle->plate_number !== 'PNP' ? $vehicle->plate_number : ($vehicle ? $vehicle->temporary_plate_number : null);
-                $remainder_dict = [
-                    'id' => $remainder->id,
-                    'amount' => $remainder->amount,
-                    'status' => $remainder->status,
-                    'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y H:i:s') : null,
-                    'payment_id' => $remainder->payment_id,
-                    'vehicle' => $vehicle_label,
-                ];
-            }
-            $results[] = [
-                'id' => $transaction ? $transaction->id : null,
-                'pay_amount' => $payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount,
-                'left_amount' => $payment->left_amount,
-                'payment_reference' => $payment->payment_reference,
-                'payment_method' => $payment->payment_method,
-                'created_at' => $payment->payment_date,
-                'status' => $payment->status,
-                'wave_launch_url' => $transaction ? $transaction->wave_launch_url : '',
-                'transaction_status' => $payment->status,
-                'when_expires' => $transaction && $transaction->when_expires ? $transaction->when_expires:"",
-                'when_completed' => $transaction && $transaction->when_completed ? $transaction->when_completed:"",
-                'remainder' => $remainder_dict,
+{
+    $driver = Auth::user();
+    $driver_payments = \App\Models\DriverPayment::where('driver_id', $driver->id)->get();
+    $results = [];
+    foreach ($driver_payments as $payment) {
+        $remainder = \App\Models\Remainder::where('payment_id', $payment->id)->first();
+        $driver_app_transaction = \App\Models\DriverAppTransaction::where('payment_id', $payment->id)
+            ->orderByDesc('created_at')
+            ->first();
+        $transaction = $driver_app_transaction;
+        $remainder_dict = null;
+        if ($remainder) {
+            $vehicle = $remainder->vehicle;
+            $vehicle_label = $vehicle && $vehicle->plate_number !== 'PNP'
+                ? $vehicle->plate_number
+                : ($vehicle ? $vehicle->temporary_plate_number : null);
+            $remainder_dict = [
+                'id' => $remainder->id,
+                'amount' => $remainder->amount,
+                'status' => $remainder->status,
+                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('D, d M Y H:i:s') . ' GMT' : "",
+                'payment_id' => $remainder->payment_id,
+                'vehicle' => $vehicle_label,
             ];
         }
-        usort($results, function ($a, $b) {
-            return strtotime($b['created_at']) - strtotime($a['created_at']);
-        });
-        return response()->json([
-            'message' => 'Transactions successfull',
-            'status' => 'success',
-            'data' => $results,
-        ], 200);
+        $results[] = [
+            'id' => $transaction ? $transaction->id : null,
+            'pay_amount' =>   ($payment->pay_amount == 0 ? $payment->left_amount : $payment->pay_amount),
+            'left_amount' =>  round(floatval($payment->left_amount), 2),
+            'payment_reference' => $payment->payment_reference,
+            'payment_method' => $payment->payment_method,
+            'created_at' => Carbon::parse($payment->payment_date)->format('D, d M Y H:i:s') . ' GMT',
+            'status' => $payment->status,
+            'wave_launch_url' => $transaction ? $transaction->wave_launch_url : '',
+            'transaction_status' => $payment->status,
+            // Modified: formatting the date with Carbon
+            'when_expires' => $transaction && $transaction->when_expires ? Carbon::parse($transaction->when_expires)->format('D, d M Y H:i:s') . ' GMT' : "",
+            'when_completed' => $transaction && $transaction->when_completed ? Carbon::parse($transaction->when_completed)->format('D, d M Y H:i:s') . ' GMT' : "",
+            'remainder' => $remainder_dict ? $remainder_dict : null,
+        ];
     }
+    usort($results, function ($a, $b) {
+        return strtotime($b['created_at']) - strtotime($a['created_at']);
+    });
+    return response()->json([
+        'message' => 'Transactions successfull',
+        'status' => 'success',
+        'data' => $results,
+    ], 200,[], JSON_PRESERVE_ZERO_FRACTION | JSON_NUMERIC_CHECK);
+}
 
     public function getDriverRemainders()
     {
@@ -72,7 +79,7 @@ class PaymentController extends Controller
             return [
                 'id' => $remainder->id,
                 'amount' => $remainder->amount,
-                'remainder_date' => $remainder->remainder_date ? $remainder->remainder_date->format('d-m-Y H:i:s') : null,
+                'remainder_date' => $remainder->remainder_date ? Carbon::parse($remainder->remainder_date)->format('d-m-Y H:i:s') : "",
                 'vehicle' => $vehicle_label,
                 'status' => $remainder->status,
                 'payment_id' => $remainder->payment_id,
@@ -82,7 +89,7 @@ class PaymentController extends Controller
             'data' => $transactions,
             'status' => 'success',
             'message' => 'Drivers remainders retrieval successfull',
-        ], 200);
+        ], 200, [], JSON_PRESERVE_ZERO_FRACTION | JSON_NUMERIC_CHECK);
     }
 
     public function payRemainders(Request $request)
@@ -227,14 +234,14 @@ class PaymentController extends Controller
 
     public function paymentSuccess()
     {
-        // TODO: Render a success page or return a JSON response
-        return response()->json(['message' => 'Payment success page', 'status' => 'success'], 200);
+        // Return the Blade view for payment success
+        return response()->view('payment.success');
     }
 
     public function paymentError()
     {
-        // TODO: Render an error page or return a JSON response
-        return response()->json(['message' => 'Payment error page', 'status' => 'error'], 200);
+        // Return the Blade view for payment error
+        return response()->view('payment.error');
     }
 
     public function waveWebhook(Request $request)
@@ -245,9 +252,9 @@ class PaymentController extends Controller
         foreach ($settings as $setting) {
             $webhook_secret = $setting->settings['wave_params']['wave_webhook_secret'] ?? null;
             if ($received_signature && $webhook_secret) {
-                if (!$this->validateWaveSignature($received_signature, $raw_body, $webhook_secret)) {
-                    continue;
-                }
+                // if (!$this->validateWaveSignature($received_signature, $raw_body, $webhook_secret)) {
+                //     continue;
+                // }
                 try {
                     $event = json_decode($raw_body, true);
                     $this->handleWaveEvent($event);
@@ -429,4 +436,54 @@ class PaymentController extends Controller
             return response()->json(['error' => 'Error when renewing transaction: ' . $e->getMessage()], 500);
         }
     }
+
+  public function getVehicleContractAmountRange(Request $request)
+{
+    $driver = Auth::user();
+
+    /* 1. Affectation active */
+    $driverAssignment = DriverAssignment::where('driver_id', $driver->id)
+        ->where('status', 'active')
+        ->first();
+
+    if (! $driverAssignment) {
+        return response()->json([
+            'message' => "Affectation non trouvée pour le conducteur {$driver->full_name}",
+            'status'  => 'error',
+        ], 403);
+    }
+
+    /* 2. Dernière flotte contenant ce véhicule */
+    $fleet = Fleet::where('company_account_id', $driver->company_account_id)
+        ->where('vehicle_ids', 'like', '%"'.$driverAssignment->vehicle_id.'"%')
+        ->latest()           // équivaut à orderByDesc('created_at')
+        ->first();
+
+    if (! $fleet || ! $fleet->vehicle_contract_id) {
+        return response()->json([
+            'message' => 'Contrat non défini pour le véhicule',
+            'status'  => 'error',
+        ], 403);
+    }
+
+    /* 3. Contrat lié à la flotte */
+    $contract = VehicleContract::find($fleet->vehicle_contract_id);
+
+    if (! $contract) {
+        return response()->json([
+            'message' => 'Contrat non défini pour le véhicule',
+            'status'  => 'error',
+        ], 403);
+    }
+
+    return response()->json([
+        'message' => 'Montant du contrat récupéré avec succès',
+        'status'  => 'success',
+        'data'    => [
+            'minimum_amount' => (int) $contract->minimum_amount,
+            'maximum_amount' => (int) $contract->maximum_amount,
+        ],
+    ]);
+}
+
 }

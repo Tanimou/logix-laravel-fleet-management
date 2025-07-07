@@ -17,7 +17,7 @@ class DriverAssignmentHistoryResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
     protected static ?string $navigationLabel = 'Historiques de véhicules/chauffeurs ';
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 50;
     public static function getPluralModelLabel(): string
     {
         return 'Historique d\'attribution de conducteurs';

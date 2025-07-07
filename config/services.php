@@ -43,7 +43,7 @@ return [
         'key' => env('BREVO_API_KEY'),
     ],
     'wave' => [
-        'url' => env('WAVE_API_URL'),
+        'url' => env('WAVE_API_URL','https://api.wave.com'),
     ],
     'rest_endpoint' => [
         'url' => env('REST_ENDPOINT_URL', 'https://logix-dev.x-re-africa.com/api'),
@@ -60,6 +60,9 @@ return [
     ],
     'tracksafe' => [
         'api_url' => env('TRACKSAFE_API_URL', "https://8.219.215.106"),
+    ],
+    'yango' => [
+        'api_url' => env('YANGO_API_URL', 'https://fleet-api.taxi.yandex.net/v2/parks/orders/list'),
     ],
 
 ];

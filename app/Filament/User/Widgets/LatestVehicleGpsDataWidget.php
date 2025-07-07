@@ -6,7 +6,7 @@ use Filament\Widgets\TableWidget as BaseWidget;
 use App\Models\VehicleGpsData;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
-
+use Illuminate\Support\Facades\Log;
 class LatestVehicleGpsDataWidget extends BaseWidget
 {
     protected static ?string $heading = 'Dernières données GPS des véhicules';
@@ -19,7 +19,7 @@ class LatestVehicleGpsDataWidget extends BaseWidget
         
         // Use a join instead of the relationship
         $query = VehicleGpsData::query()
-            ->select('vehiclegpsdata.*', 'vehicle.plate_number')
+            ->select('vehiclegpsdata.*', 'vehicle.plate_number', 'vehicle.temporary_plate_number')
             ->join('vehicle', 'vehiclegpsdata.vehicle', '=', 'vehicle.id')
             ->orderByDesc('vehiclegpsdata.created_at');
 
@@ -29,16 +29,14 @@ class LatestVehicleGpsDataWidget extends BaseWidget
 
         // Optionally, filter for the last 24 hours
         $query->where('vehiclegpsdata.created_at', '>=', Carbon::now()->subDay());
-
         return $query;
     }
     protected function getTableColumns(): array
     {
         return [
-            \Filament\Tables\Columns\TextColumn::make('vehicle.plate_number')->label('Immatriculation'),
+            \Filament\Tables\Columns\TextColumn::make('plate_number')->label('Immatriculation'),
             \Filament\Tables\Columns\TextColumn::make('speed')->label('Vitesse'),
             \Filament\Tables\Columns\TextColumn::make('odometer')->label('Kilométrage'),
-            \Filament\Tables\Columns\TextColumn::make('location')->label('Localisation'),
             \Filament\Tables\Columns\TextColumn::make('latitude')->label('Latitude'),
             \Filament\Tables\Columns\TextColumn::make('longitude')->label('Longitude'),
             \Filament\Tables\Columns\TextColumn::make('created_at')->label('Dernière Mise à Jour')->dateTime('d/m/Y H:i'),

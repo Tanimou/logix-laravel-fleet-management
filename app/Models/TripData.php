@@ -11,7 +11,7 @@ class TripData extends BaseModel
     protected $keyType = 'string';   // Updated to match the primary key type
 
     protected $fillable = [
-        'vehicle_id',
+        'vehicle',
         'driver_name',
         'start_time',
         'end_time',
@@ -21,8 +21,8 @@ class TripData extends BaseModel
         'end_longitude',
         'distance',
         'cost',
-        'vendor_id',
-        'company_account_id',
+        'vendor',
+        'company',
         'status',
         'booked_at',
         'payment_method',
@@ -35,21 +35,6 @@ class TripData extends BaseModel
         'booked_at',
     ];
 
-    /**
-     * The vehicle associated with the trip.
-     */
-    public function vehicle()
-    {
-        return $this->belongsTo(Vehicle::class, 'vehicle_id');
-    }
-
-    /**
-     * The vendor (e.g., Uber, Yango) associated with the trip.
-     */
-    public function vendor()
-    {
-        return $this->belongsTo(TripVendorCompany::class, 'vendor_id');
-    }
 
     /* Boot function to handle model events
      */
@@ -67,6 +52,6 @@ class TripData extends BaseModel
      */
     public function companyAccount()
     {
-        return $this->belongsTo(CompanyAccount::class, 'company_account_id');
+        return $this->belongsTo(CompanyAccount::class, 'company');
     }
 }

@@ -44,11 +44,11 @@ class CompanyInfoWidget extends BaseWidget
                 ->color('primary'),
                 
             Stat::make('Vehicles', $this->getVehicleCount($companyAccount->id, $user))
-                ->description($user->is_super_user ? 'Total vehicles registered' : 'Assigned vehicles')
+                ->description($user->is_super_user ? 'Total véhicules' : 'Véhicules assignés')
                 ->color('success'),
                 
             Stat::make('Drivers', $this->getDriverCount($companyAccount->id, $user))
-                ->description($user->is_super_user ? 'Total drivers registered' : 'Assigned drivers')
+                ->description($user->is_super_user ? 'Total conducteurs' : 'Conducteurs assignés')
                 ->color('info'),
         ];
     }

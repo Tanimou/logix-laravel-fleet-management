@@ -7,9 +7,12 @@
     "license": "MIT",
     "require": {
         "php": "^8.3.6",
+        "barryvdh/laravel-dompdf": "^3.1",
         "cheesegrits/filament-google-maps": "^3.0",
         "filament/filament": "^3.2",
         "filament/forms": "^3.2",
+        "giggsey/libphonenumber-for-php": "^9.0",
+        "guzzlehttp/guzzle": "^7.9",
         "kreait/laravel-firebase": "^6.0",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
@@ -17,6 +20,7 @@
         "livewire/livewire": "^3.6",
         "maatwebsite/excel": "^3.1",
         "owen-it/laravel-auditing": "^14.0",
+        "phpoffice/phpspreadsheet": "^4.3",
         "propaganistas/laravel-phone": "^5.3",
         "simplesoftwareio/simple-qrcode": "^4.2",
         "symfony/var-dumper": "*"

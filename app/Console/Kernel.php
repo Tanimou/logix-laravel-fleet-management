@@ -18,6 +18,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('notify:expired-policies')->dailyAt('01:00')->withoutOverlapping();
         // Register the maintenance schedule notification command to run daily at 02:00
         $schedule->command('notify:maintenance')->dailyAt('02:00')->withoutOverlapping();
+        $schedule->command('sync:yango-trips')->dailyAt('03:00')->withoutOverlapping();
         $schedule->command('sync:tracksafe-gps')->everyTwoMinutes()->withoutOverlapping();
         $schedule->command('sync:optimum-gps')->everyThreeMinutes()->withoutOverlapping();
         $schedule->command('sync:fleeti-gps')->everyFourMinutes()->withoutOverlapping();

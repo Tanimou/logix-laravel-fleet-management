@@ -13,9 +13,15 @@ use Illuminate\Support\Facades\Notification as LaravelNotification;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use App\Notifications\DriverPasswordNotification;
+use App\Services\PhoneNumberService;
+use App\Services\PasswordGenerator;
 use Illuminate\Support\Facades\Auth;
 use Filament\Notifications\Notification;
 use Cheesegrits\FilamentGoogleMaps\Fields\Geocomplete;
+use Illuminate\Support\Facades\Hash;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class DriverResource extends Resource
 {
@@ -26,13 +32,13 @@ class DriverResource extends Resource
     protected static ?string $navigationGroup = 'Gestion de conducteurs';
     protected static ?string $navigationLabel = 'Conducteurs';
 
-
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 10;
     
     public static function getPluralModelLabel(): string
     {
         return 'Conducteurs';
     }
+    
     public static function form(Form $form): Form
     {
         return $form
@@ -49,14 +55,13 @@ class DriverResource extends Resource
                                     ->required()
                                     ->label('Nom Complet')
                                     ->maxLength(255),
-                                Forms\Components\TextInput::make('username')
-                                    ->required()
-                                    ->label('Nom d\'utilisateur')
-                                    ->unique(ignorable: fn ($record) => $record)
-                                    ->maxLength(255),
+
                                 Forms\Components\TextInput::make('phone_number')
                                     ->tel()
                                     ->label('Numéro de téléphone')
+                                    ->afterStateHydrated(fn ($state, callable $set) =>
+                                            $set('phone_number', PhoneNumberService::verifyAndFormatPhoneNumber($state, 'CI') ?? $state)
+                                        )
                                     ->required(),
                                 Geocomplete::make('address')
                                     ->maxLength(255)
@@ -67,8 +72,6 @@ class DriverResource extends Resource
                                     ->default(true),
                             ]),
                         
-
-                            
                         Forms\Components\Tabs\Tab::make('Identification')
                             ->schema([
                                 Forms\Components\TextInput::make('cni_number')
@@ -113,8 +116,6 @@ class DriverResource extends Resource
                                     ->preserveFilenames()
                                     ->maxSize(5120),
                             ]),
-                            
-                        
                     ])
                     ->columnSpan('full'),
             ]);
@@ -127,12 +128,15 @@ class DriverResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('full_name')
                     ->searchable()
+                    ->label('Nom Complet')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('username')
                     ->searchable()
+                    ->label('Nom d\'utilisateur')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('phone_number')
                     ->searchable()
+                    ->label('Numéro de téléphone')
                     ->sortable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean()
@@ -147,22 +151,35 @@ class DriverResource extends Resource
                     ->falseLabel('Inactive Drivers')
                     ->placeholder('All Drivers'),
             ])
+            ->headerActions([
+                Tables\Actions\Action::make('export_drivers')
+                    ->label('Exporter les conducteurs')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Exporter les conducteurs')
+                    ->modalDescription('Cette action va générer de nouveaux mots de passe pour tous les conducteurs actifs et télécharger un fichier Excel avec leurs informations de connexion.')
+                    ->modalSubmitActionLabel('Exporter')
+                    ->action(function () {
+                        return static::exportDrivers();
+                    }),
+            ])
             ->actions([
                 Tables\Actions\Action::make('resetPassword')
-                    ->label('Reset Password')
+                    ->label('Réinitialiser le mot de passe')
                     ->icon('heroicon-o-key')
                     ->requiresConfirmation()
                     ->action(function (Driver $record) {
                         // Generate new password
-                        $password = \App\Services\PasswordGenerator::generate();
+                        $password = PasswordGenerator::generate();
                         
                         // Set the new password
                         $record->set_password($password);
                         $record->save();
                         
                         // Send notification with the new password to the connected user
-                        $user = \Illuminate\Support\Facades\Auth::user();
-                        $user->notify(new \App\Notifications\DriverPasswordNotification(
+                        $user = Auth::user();
+                        $user->notify(new DriverPasswordNotification(
                             password: $password,
                             driverFullName: $record->full_name,
                         )); 
@@ -195,6 +212,126 @@ class DriverResource extends Resource
                         ->action(fn (Builder $query) => $query->update(['is_active' => false])),
                 ]),
             ]);
+    }
+    
+    protected static function exportDrivers(): StreamedResponse
+    {
+        // $user = Auth::user();
+        // $companyAccountId = $user->company_account_id;
+        
+        // // Get active drivers for the company
+        // $driversQuery = Driver::where('company_account_id', $companyAccountId)
+        //     ->where('is_active', true);
+            
+        // // If not a super user, only get assigned drivers
+        // if (!$user->is_super_user) {
+        //     $assignedDrivers = $user->assigned_drivers ?? [];
+        //     $driversQuery->whereIn('id', $assignedDrivers);
+        // }
+        
+        // $drivers = $driversQuery->get();
+        
+        // $driverData = [];
+        
+        // foreach ($drivers as $driver) {
+        //     // Generate new password
+        //     $generatedPassword = PasswordGenerator::generate();
+        //     $driver->set_password($generatedPassword);
+            
+        //     // Update username with formatted phone number if valid
+        //     $formattedPhone = PhoneNumberService::verifyAndFormatPhoneNumber($driver->phone_number, 'CI');
+        //     if ($formattedPhone !== null) {
+        //         $driver->username = $formattedPhone;
+        //     }
+            
+        //     $driver->save();
+            
+        //     $driverData[] = [
+        //         'Nom' => $driver->full_name,
+        //         'Login' => $driver->username,
+        //         'Mot de Passe' => $generatedPassword,
+        //     ];
+        // }
+            set_time_limit(0);        // désactive la limite pour ce téléchargement
+
+    $user             = Auth::user();
+    $companyAccountId = $user->company_account_id;
+
+    $query = Driver::where('company_account_id', $companyAccountId)
+                   ->where('is_active', true);
+
+    if (! $user->is_super_user) {
+        $query->whereIn('id', $user->assigned_drivers ?? []);
+    }
+
+    $driverData = [];
+
+    $query->chunkById(150, function ($drivers) use (&$driverData) {
+        foreach ($drivers as $driver) {
+            $pwd = PasswordGenerator::generate();
+            $driver->password_hash = Hash::make($pwd);   // Hash facade → cost par défaut, besoin unique
+            $formattedPhone        = PhoneNumberService::verifyAndFormatPhoneNumber($driver->phone_number, 'CI');
+            $driver->username      = $formattedPhone ?? $driver->username;
+            $driver->save();
+
+            $driverData[] = [
+                'Nom'          => $driver->full_name,
+                'Login'        => $driver->username,
+                'Mot de Passe' => $pwd,
+            ];
+        }
+    });
+        $fileName = 'conducteurs_export_' . date('Y-m-d_H-i-s') . '.xlsx';
+        
+        return new StreamedResponse(function () use ($driverData) {
+            // Create new Spreadsheet
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            
+            // Set headers
+            $headers = ['Nom', 'Login', 'Mot de Passe'];
+            $sheet->fromArray($headers, null, 'A1');
+            
+            // Style headers
+            $headerStyle = [
+                'font' => [
+                    'bold' => true,
+                    'color' => ['argb' => 'FFFFFF'],
+                ],
+                'fill' => [
+                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                    'startColor' => ['argb' => '366092'],
+                ],
+                'alignment' => [
+                    'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                ],
+            ];
+            $sheet->getStyle('A1:C1')->applyFromArray($headerStyle);
+            
+            // Add data rows
+            if (!empty($driverData)) {
+                $rowIndex = 2;
+                foreach ($driverData as $row) {
+                    $sheet->fromArray(array_values($row), null, 'A' . $rowIndex);
+                    $rowIndex++;
+                }
+            }
+            
+            // Auto-size columns
+            foreach (range('A', 'C') as $column) {
+                $sheet->getColumnDimension($column)->setAutoSize(true);
+            }
+            
+            // Create writer and output
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+        ]);
     }
     
     public static function getRelations(): array

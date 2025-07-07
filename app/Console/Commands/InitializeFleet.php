@@ -18,6 +18,7 @@ class InitializeFleet extends Command
         $this->call('sync:okontrol-gps');
         $this->call('sync:optimum-gps');
         $this->call('notify:speed-limit');
+        $this->call('sync:yango-trips');
         $this->call('notify:vehicle-without-driver');
         $this->call('notify:vehicle-without-gps-data');
         $this->call('sync:tracksafe-gps');
