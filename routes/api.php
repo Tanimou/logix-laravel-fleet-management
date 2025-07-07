@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\V2\DriverAuthController;
 use Illuminate\Support\Facades\Route;
 
 /*
