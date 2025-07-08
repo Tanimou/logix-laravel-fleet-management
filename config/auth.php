@@ -44,6 +44,10 @@ return [
             'driver' => 'session',
             'provider' => 'adminusers',
         ],
+        'vehicleowner' => [
+            'driver' => 'session',
+            'provider' => 'vehicleowners',
+        ],
     ],
 
     /*
@@ -71,6 +75,10 @@ return [
         'adminusers' => [
             'driver' => 'eloquent',
             'model' => App\Models\AdminUsers::class,
+        ],
+        'vehicleowners' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\VehicleOwner::class,
         ],
     ],
 
@@ -102,6 +110,12 @@ return [
         ],
         'adminusers' => [
             'provider' => 'adminusers',
+            'table' => 'password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+        'vehicleowners' => [
+            'provider' => 'vehicleowners',
             'table' => 'password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,

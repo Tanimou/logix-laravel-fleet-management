@@ -2,6 +2,7 @@
 
 // use App\Http\Controllers\PasswordSetupController;
 use App\Filament\User\Pages\Auth\SetupPassword;
+use App\Filament\VehicleOwner\Pages\Auth\SetupPassword as VehicleOwnerSetupPassword;
 use App\Http\Controllers\NotificationTestController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Web\FcmController;
@@ -15,10 +16,11 @@ use App\Http\Controllers\Web\FcmController;
 // Password setup route - must be a signed URL and accessible by guests
 Route::get('/user/auth/register', SetupPassword::class)
     ->name('filament.user.auth.register');
+Route::get('/vehicleowner/auth/register', VehicleOwnerSetupPassword::class)
+    ->name('filament.vehicleowner.auth.register');
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/user/login');
+Route::redirect('/vehicleowner', '/vehicleowner/login');
 
 // Firebase notification test routes (only in development)
 if (config('app.debug')) {

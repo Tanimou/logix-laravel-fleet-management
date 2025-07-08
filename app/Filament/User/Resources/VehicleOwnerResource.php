@@ -6,20 +6,27 @@ namespace App\Filament\User\Resources;
 use App\Filament\User\Resources\VehicleOwnerResource\Pages;
 use App\Models\CompanyAccount;
 use App\Models\VehicleOwner;
+use App\Enums\OwnerTypeEnum;
+use App\Enums\ContractTypeEnum;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Section;
 use Illuminate\Support\Facades\Auth;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+use App\Notifications\SetupVehicleOwnerPasswordNotification;
+use Filament\Notifications\Notification;
+use App\Models\User;
 
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Columns\BadgeColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Log;
@@ -38,9 +45,12 @@ class VehicleOwnerResource extends Resource
     }
     public static function form(Form $form): Form
     {
+        $user = Auth::user();
+        $company = $user->companyAccount->company;
+
         return $form->schema([
             Hidden::make('company_account_id')
-                ->default(fn () => Auth::user()->company_account_id),
+                ->default(fn () => $user->company_account_id),
 
             Section::make('Informations du propriétaire')
                 ->schema([
@@ -55,7 +65,7 @@ class VehicleOwnerResource extends Resource
 
                     Grid::make(2)
                         ->schema([
-                            TextInput::make('owner_email')
+                            TextInput::make('email')
                                 ->label('Email')
                                 ->email()
                                 ->maxLength(255),
@@ -65,6 +75,18 @@ class VehicleOwnerResource extends Resource
                                 ->tel()
                                 ->maxLength(20),
                         ]),
+                    
+                    Select::make('owner_type')
+                        ->label('Type de propriétaire')
+                        ->options([
+                            OwnerTypeEnum::INDIVIDUAL->value => 'Individuel',
+                            OwnerTypeEnum::FINANCIAL_COMPANY->value => 'Société financière'
+                        ])
+                        ->default(OwnerTypeEnum::INDIVIDUAL->value)
+                        ->required()
+                        ->native(false)
+                        
+                        ->visible(fn () => $company->contract_type === ContractTypeEnum::LEASING),
 
                     Toggle::make('is_active')
                         ->label('Actif')
@@ -83,7 +105,7 @@ class VehicleOwnerResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                TextColumn::make('owner_email')
+                TextColumn::make('email')
                     ->label('Email')
                     ->searchable()
                     ->sortable(),
@@ -92,6 +114,14 @@ class VehicleOwnerResource extends Resource
                     ->label('Téléphone')
                     ->searchable()
                     ->sortable(),
+
+                TextColumn::make('owner_type')
+                    ->label('Type')
+                    ->badge()
+                    ->colors([
+                        'primary' => OwnerTypeEnum::INDIVIDUAL->value,
+                        'success' => OwnerTypeEnum::FINANCIAL_COMPANY->value,
+                    ]),
 
                 IconColumn::make('is_active')
                     ->label('Actif')
@@ -111,6 +141,35 @@ class VehicleOwnerResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
+                Tables\Actions\Action::make('resetPassword')
+                    ->label('Réinitialiser le mot de passe')
+                    ->icon('heroicon-o-key')
+                    ->color('warning')
+                    ->visible(fn () => Auth::user()->companyAccount->company->contract_type === ContractTypeEnum::LEASING)
+                    ->requiresConfirmation()
+                    ->modalHeading('Envoi de réinitialisation de mot de passe')
+                    ->modalDescription('Cela enverra un e-mail de réinitialisation de mot de passe au propriétaire du véhicule. Il pourra définir un nouveau mot de passe en suivant le lien dans l\'e-mail.')
+                    ->modalSubmitActionLabel('Oui, envoyer l\'e-mail')
+                    ->action(function (VehicleOwner $record): void {
+                        if (!$record->email) {
+                            Notification::make()
+                                ->title('Email manquant')
+                                ->body('Ce propriétaire de véhicule n\'a pas d\'adresse e-mail associée.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
+                        $token = Str::random(60);
+                        $record->update(['password_reset_token' => $token]);
+                        $record->notify(new SetupVehicleOwnerPasswordNotification($token));
+
+                        Notification::make()
+                            ->title('Réinitialisation de mot de passe envoyée')
+                            ->body('Le propriétaire du véhicule recevra un e-mail avec des instructions pour réinitialiser son mot de passe.')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

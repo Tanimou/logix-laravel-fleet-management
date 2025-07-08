@@ -5,4 +5,5 @@ return [
     App\Providers\FilamentAuthServiceProvider::class,
     App\Providers\Filament\AdminPanelProvider::class,
     App\Providers\Filament\UserPanelProvider::class,
+    App\Providers\Filament\VehicleOwnerPanelProvider::class,
 ];

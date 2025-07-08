@@ -136,6 +136,7 @@ return [
         App\Providers\AppServiceProvider::class,
         App\Providers\MailServiceProvider::class,
         App\Providers\Filament\UserPanelProvider::class,
+        App\Providers\Filament\VehicleOwnerPanelProvider::class,
         App\Providers\FirebaseServiceProvider::class,
         App\Providers\RouteServiceProvider::class,
     ])->toArray(),
