@@ -4,6 +4,7 @@ namespace App\Filament\User\Resources;
 
 use App\Filament\User\Resources\VehicleContractResource\Pages;
 use App\Models\VehicleContract;
+use App\Models\CompanyAccount;
 use App\Models\Vehicle;
 use App\Models\Fleet;
 use App\Services\LoggingService;
@@ -29,19 +30,80 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\Log;
-
+use Illuminate\Support\HtmlString;
+use App\Enums\ContractTypeEnum;
 
 class VehicleContractResource extends Resource
 {
     protected static ?string $model = VehicleContract::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-document-text';
-    protected static ?string $navigationGroup = 'Gestion de flotte';
-    protected static ?string $navigationLabel = 'Contrats de véhicules';
-    protected static ?int $navigationSort = 30;
-    
+    public static function getNavigationIcon(): ?string
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
+
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 'heroicon-o-document-text';
+        }
+
+        return null;
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
+
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 'Gestion de flotte';
+        }
+
+        return null;
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
+
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 'Contrats de véhicules';
+        }
+
+        // Return a default label if not MANAGEMENT to satisfy return type
+        return '';
+    }
+
+    public static function getNavigationSort(): ?int
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
+
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 1;
+        }
+
+        return null;
+    }
+
+    public static function canViewAny(): bool
+    {
+        $user = Auth::user();
+        $company_account = CompanyAccount::find($user->company_account_id);
+        $company = $company_account ? $company_account->company : null;
+
+        if (!$company) {
+            return false;
+        }
+
+        return $company->contract_type === ContractTypeEnum::MANAGEMENT;
+    }
+
     public static function getPluralModelLabel(): string
     {
         return 'Contrat de véhicule';
