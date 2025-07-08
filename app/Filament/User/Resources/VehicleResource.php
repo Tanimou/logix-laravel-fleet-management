@@ -7,6 +7,7 @@ use App\Models\GpsProviderCompany;
 use App\Models\InsurancePolicy;
 use App\Models\Vehicle;
 use App\Models\VehicleBrand;
+use App\Models\CompanyAccount;
 use App\Models\VehicleModel;
 use App\Models\VehicleOwner;
 use App\Models\VehicleType;
