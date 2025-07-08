@@ -6,7 +6,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
-use App\Enums\VehicleCategoryEnum; // Added
+use App\Enums\VehicleCategoryEnum;
+use App\Enums\ContractTypeEnum; // Added
 
 class Company extends Model
 {
@@ -25,13 +26,15 @@ class Company extends Model
         'address',
         'rccm_file',
         'dfe_file',
-        'vehicle_category', // Added
+        'vehicle_category',
+        'contract_type', // Added
         // Add any other fillable fields
     ];
 
     // Added: Cast vehicle_category to Enum
     protected $casts = [
         'vehicle_category' => VehicleCategoryEnum::class,
+        'contract_type' => ContractTypeEnum::class, // Added
     ];
 
     /**

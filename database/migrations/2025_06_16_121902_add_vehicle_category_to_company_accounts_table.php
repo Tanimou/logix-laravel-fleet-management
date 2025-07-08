@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Enums\VehicleCategoryEnum;
 
 return new class extends Migration
 {
@@ -11,12 +12,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('failed_import_rows', function (Blueprint $table) {
-            $table->id();
-            $table->json('data');
-            $table->foreignId('import_id')->constrained()->cascadeOnDelete();
-            $table->text('validation_error')->nullable();
-            $table->timestamps();
+        Schema::table('companyaccount', function (Blueprint $table) {
+            $table->string('vehicle_category')->nullable()->after('name'); // Adjust 'after' as needed
         });
     }
 
@@ -25,6 +22,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('failed_import_rows');
+        Schema::table('companyaccount', function (Blueprint $table) {
+            $table->dropColumn('vehicle_category');
+        });
     }
 };
