@@ -13,6 +13,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Notifications\Notification;
 use Filament\Pages\Auth\Login as BaseLogin;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use App\Models\VehicleOwner;
 use App\Enums\OwnerTypeEnum;
@@ -89,6 +90,13 @@ class Login extends BaseLogin
 
         // Manually log in the user using the vehicleowner guard
         Auth::guard('vehicleowner')->login($vehicleOwner, $data['remember'] ?? false);
+
+        Log::info('VehicleOwner successfully authenticated', [
+            'user_id' => $vehicleOwner->id,
+            'email' => $vehicleOwner->email,
+            'guard' => 'vehicleowner',
+            'authenticated' => Auth::guard('vehicleowner')->check(),
+        ]);
 
         session()->regenerate();
 

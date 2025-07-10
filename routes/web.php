@@ -20,7 +20,6 @@ Route::get('/vehicleowner/auth/register', VehicleOwnerSetupPassword::class)
     ->name('filament.vehicleowner.auth.register');
 
 Route::redirect('/', '/user/login');
-Route::redirect('/vehicleowner', '/vehicleowner/login');
 
 // Firebase notification test routes (only in development)
 if (config('app.debug')) {

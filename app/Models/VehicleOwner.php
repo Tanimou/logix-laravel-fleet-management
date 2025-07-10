@@ -125,7 +125,7 @@ class VehicleOwner extends Authenticatable implements FilamentUser, HasName
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        // Allow access only if the user is active
-        return $this->is_active ?? false;
+        // Allow access only if the user is active and for the vehicleowner panel
+        return ($this->is_active ?? false) && $panel->getId() === 'vehicleowner';
     }
 }

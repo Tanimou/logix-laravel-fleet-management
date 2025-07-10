@@ -57,6 +57,16 @@ class VehicleResource extends Resource
             Hidden::make('company_account_id')
                 ->default(fn () => Auth::user()->company_account_id),
 
+            // Add hidden field for vehicle_category based on company's vehicle_category
+            Hidden::make('vehicle_category')
+                ->default(function () {
+                    $user = Auth::user();
+                    $companyAccount = $user->companyAccount;
+                    return $companyAccount && $companyAccount->company && $companyAccount->company->vehicle_category 
+                        ? $companyAccount->company->vehicle_category->value 
+                        : \App\Enums\VehicleCategoryEnum::VTC->value;
+                }),
+
             Tabs::make('Détails du véhicule')
                 ->tabs([
                     Tabs\Tab::make('Informations sur le véhicule')
@@ -554,6 +564,12 @@ $html = view('pdf.vehicle-qr-codes', ['vehicles' => $vehicles])->render();
 
         // Always filter by company
         $query = $query->where('company_account_id', $user->company_account_id);
+
+        // Filter by vehicle category matching the company's vehicle category
+        $companyAccount = $user->companyAccount;
+        if ($companyAccount && $companyAccount->company && $companyAccount->company->vehicle_category) {
+            $query->where('vehicle_category', $companyAccount->company->vehicle_category->value);
+        }
 
         // If not a super user, only show vehicles assigned to the user through their profile
         if (!$user->is_super_user) {

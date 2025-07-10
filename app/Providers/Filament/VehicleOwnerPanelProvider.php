@@ -19,6 +19,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use App\Filament\VehicleOwner\Pages\Auth\Login;
 use App\Filament\VehicleOwner\Pages\Auth\SetupPassword;
+use App\Filament\VehicleOwner\Pages\Dashboard;
 
 class VehicleOwnerPanelProvider extends PanelProvider
 {
@@ -30,13 +31,15 @@ class VehicleOwnerPanelProvider extends PanelProvider
             ->authGuard('vehicleowner')
             ->login(Login::class)
             ->passwordReset(SetupPassword::class)
+            ->brandName('LOGIX - Espace Véhicule')
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Green,
+                'secondary' => Color::Teal,
             ])
             ->discoverResources(in: app_path('Filament/VehicleOwner/Resources'), for: 'App\\Filament\\VehicleOwner\\Resources')
             ->discoverPages(in: app_path('Filament/VehicleOwner/Pages'), for: 'App\\Filament\\VehicleOwner\\Pages')
             ->pages([
-                Pages\Dashboard::class,
+                Dashboard::class,
             ])
             ->discoverWidgets(in: app_path('Filament/VehicleOwner/Widgets'), for: 'App\\Filament\\VehicleOwner\\Widgets')
             ->widgets([

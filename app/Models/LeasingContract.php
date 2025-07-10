@@ -8,6 +8,7 @@ use App\Enums\LocationTypeEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 
 class LeasingContract extends Model
@@ -100,6 +101,11 @@ class LeasingContract extends Model
         return $this->belongsTo(Vehicle::class, 'vehicle_id');
     }
 
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class, 'leasing_contract_id');
+    }
+
     public function vehicleOwner(): BelongsTo
     {
         return $this->belongsTo(VehicleOwner::class, 'vehicle_owner_id');
@@ -108,5 +114,13 @@ class LeasingContract extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+    
+    /**
+     * Get the rent payments for this leasing contract.
+     */
+    public function rentPayments(): HasMany
+    {
+        return $this->hasMany(RentPayment::class, 'leasing_contract_id');
     }
 }

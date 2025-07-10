@@ -23,6 +23,8 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
+use Closure;
+use Illuminate\Database\Eloquent\Model;
 
 class LeasingContractResource extends Resource
 {
@@ -78,35 +80,46 @@ class LeasingContractResource extends Resource
 
     public static function form(Form $form): Form
     {
-        return $form->schema([
-            // Basic Information Section
-            Section::make('Informations de base')
-                ->schema([
-                    Forms\Components\TextInput::make('title')
-                        ->label('Titre du contrat')
-                        ->required()
-                        ->maxLength(255),
+        return $form
+            ->schema([
+                Forms\Components\Section::make(__('Informations de base'))
+                    ->schema([
+                        Forms\Components\TextInput::make('title')
+                            ->label(__('Titre du contrat'))
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\Select::make('vehicle_owner_id')
+                            ->label('Propriétaire du véhicule')
+                            ->relationship('vehicleOwner', 'owner_name')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
 
-                    Forms\Components\Select::make('vehicle_id')
-                        ->label('Véhicule')
-                        ->options(function () {
-                            $companyId = Auth::user()->company_account_id;
-                            return Vehicle::where('company_account_id', $companyId)
-                                ->pluck('plate_number', 'id');
-                        })
-                        ->searchable()
-                        ->required(),
+                        Forms\Components\Select::make('vehicle_ids')
+                            ->label(__('Véhicules'))
+                            ->multiple()
+                            ->options(function (?Model $record) {
+                                //$ownerId= $get('vehicle_owner_id');
+                                $companyAccount = Auth::user()->companyAccount;
+                                if (!$companyAccount) {
+                                    return [];
+                                }
+                                $query = Vehicle::query()->where('vehicle_category', $companyAccount->company->vehicle_category)
+                                    ->where('is_active', true)
+                                    ->where('company_account_id', Auth::user()->company_account_id);
 
-                    Forms\Components\Select::make('vehicle_owner_id')
-                        ->label('Propriétaire du véhicule')
-                        ->options(function () {
-                            $companyId = Auth::user()->company_account_id;
-                            return VehicleOwner::where('company_account_id', $companyId)
-                                ->pluck('owner_name', 'id');
-                        })
-                        ->searchable()
-                        ->required(),
-                ])->columns(2),
+                                $query->where(function ($subQuery) use ($record) {
+                                    $subQuery->whereNull('leasing_contract_id');
+                                    if ($record) {
+                                        $subQuery->orWhere('leasing_contract_id', $record->id);
+                                    }
+                                });
+
+                                return $query->pluck('plate_number', 'id');
+                            })
+                            ->preload()
+                            ->required(),
+                    ])->columns(2),
 
             // Contract Details Section
             Section::make('Détails du contrat')
@@ -153,8 +166,7 @@ class LeasingContractResource extends Resource
 
                     TextInput::make('location_type')
                         ->label('Type de location')
-                        ->disabled()
-                        ->dehydrated(false),
+                        ->disabled(),
                 ])->columns(2),
 
             // Fixed Rent Section
@@ -239,9 +251,11 @@ class LeasingContractResource extends Resource
                 Tables\Columns\TextColumn::make('title')
                     ->label('Titre')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('vehicle.plate_number')
-                    ->label('Véhicule')
-                    ->searchable(),
+                Tables\Columns\TextColumn::make('vehicles_count')
+                    ->label('Véhicules')
+                    ->counts('vehicles')
+                    ->badge()
+                    ->color('success'),
                 Tables\Columns\TextColumn::make('vehicleOwner.owner_name')
                     ->label('Propriétaire')
                     ->searchable(),
@@ -255,6 +269,14 @@ class LeasingContractResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('view_vehicles')
+                    ->label('Voir véhicules')
+                    ->icon('heroicon-o-truck')
+                    ->color('info')
+                    ->modalHeading(fn ($record) => 'Véhicules du contrat: ' . $record->title)
+                    ->modalContent(fn ($record) => view('filament.user.modals.contract-vehicles', ['contract' => $record]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Fermer'),
             ])
             ->bulkActions([]);
     }
@@ -262,8 +284,10 @@ class LeasingContractResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $company_account_id = CompanyAccount::where('id', Auth::user()->company_account_id)->first();
-        $company= $company_account_id ? $company_account_id->company : null;
-        return parent::getEloquentQuery()->where('company_id', $company ? $company->id : null);
+        $company = $company_account_id ? $company_account_id->company : null;
+        return parent::getEloquentQuery()
+            ->where('company_id', $company ? $company->id : null)
+            ->withCount('vehicles');
     }
 
     public static function getPages(): array

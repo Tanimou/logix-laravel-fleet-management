@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Str;
+use App\Enums\VehicleCategoryEnum;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use OwenIt\Auditing\Auditable; 
 class Vehicle extends BaseModel implements AuditableContract
@@ -17,6 +18,7 @@ class Vehicle extends BaseModel implements AuditableContract
 
     protected $fillable = [
         'company_account_id',
+        'vehicle_category',
         'plate_number',
         'temporary_plate_number',
         'vin_number',
@@ -43,13 +45,15 @@ class Vehicle extends BaseModel implements AuditableContract
         'technical_inspection_end_date',
         'pickup_start_date',
         'service_start_date',
+        'leasing_contract_id',
     ];
 
     protected $casts = [
-        'isOwned'   => 'boolean',
-        'is_active' => 'boolean',
-        'auditable_id' => 'string',
-        'user_id'      => 'string',
+        'isOwned'          => 'boolean',
+        'is_active'        => 'boolean',
+        'vehicle_category' => VehicleCategoryEnum::class,
+        'auditable_id'     => 'string',
+        'user_id'          => 'string',
     ];
 
      /* Boot function to handle model events
@@ -127,5 +131,10 @@ class Vehicle extends BaseModel implements AuditableContract
     public function workingZones()
     {
         return $this->belongsToMany(Zone::class, 'vehicle_zone')->where('type', 'working');
+    }
+
+    public function leasingContract()
+    {
+        return $this->belongsTo(LeasingContract::class, 'leasing_contract_id');
     }
 }

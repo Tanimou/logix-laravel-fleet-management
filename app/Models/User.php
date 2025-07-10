@@ -26,6 +26,7 @@ class User extends Authenticatable implements AuditableContract
         'password_hash',
         'password',
         'fcm_token',
+        'fcm_tokens',
         'email',
         'name',
         'phone_number',
@@ -43,6 +44,7 @@ class User extends Authenticatable implements AuditableContract
         'is_active'       => 'boolean',
         'assigned_drivers'=> 'array',
         'dashboard_params'=> 'array',
+        'fcm_tokens'      => 'array',
         'auditable_id'    => 'string',
         'user_id'         => 'string',
     ];
@@ -92,5 +94,62 @@ class User extends Authenticatable implements AuditableContract
     public function profile()
     {
         return $this->belongsTo(Profile::class, 'profile_id');
+    }
+    
+    /**
+     * Add a FCM token to the user.
+     *
+     * @param string $token
+     * @return void
+     */
+    public function addFcmToken(string $token): void
+    {
+        $tokens = $this->fcm_tokens ?? [];
+        
+        if (!in_array($token, $tokens)) {
+            $tokens[] = $token;
+            $this->fcm_tokens = $tokens;
+            $this->save();
+        }
+        
+        // Also update the legacy fcm_token field for backward compatibility
+        if (empty($this->fcm_token)) {
+            $this->fcm_token = $token;
+            $this->save();
+        }
+    }
+    
+    /**
+     * Remove a FCM token from the user.
+     *
+     * @param string $token
+     * @return void
+     */
+    public function removeFcmToken(string $token): void
+    {
+        $tokens = $this->fcm_tokens ?? [];
+        
+        if (($key = array_search($token, $tokens)) !== false) {
+            unset($tokens[$key]);
+            $this->fcm_tokens = array_values($tokens); // Re-index array
+            $this->save();
+        }
+        
+        // Update the legacy fcm_token field
+        if ($this->fcm_token === $token) {
+            $this->fcm_token = count($tokens) > 0 ? $tokens[0] : null;
+            $this->save();
+        }
+    }
+    
+    /**
+     * Get the routing key for Firebase notifications.
+     * This is used by the Firebase notification channel.
+     * 
+     * @return array|null
+     */
+    public function routeNotificationForFirebase()
+    {
+        return $this->fcm_tokens;
     }
 }
