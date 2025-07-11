@@ -30,6 +30,7 @@ class VehicleOwner extends Authenticatable implements FilamentUser, HasName
         'owner_type',
         'owner_password',
         'password_reset_token',
+        'fcm_token',
     ];
 
     protected $hidden = [

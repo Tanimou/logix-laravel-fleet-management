@@ -31,7 +31,7 @@ class VehicleOwnerPanelProvider extends PanelProvider
             ->authGuard('vehicleowner')
             ->login(Login::class)
             ->passwordReset(SetupPassword::class)
-            ->brandName('LOGIX - Espace Véhicule')
+            ->brandName('LOGIX - Espace Propriétaire')
             ->colors([
                 'primary' => Color::Green,
                 'secondary' => Color::Teal,

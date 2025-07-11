@@ -32,14 +32,12 @@ Route::get('/test/fcm-integration', function () {
     return view('test.fcm-integration-test');
 })->name('test.fcm.integration');
 
-// FCM Token management (authenticated routes)
+// FCM Token management (unified for both user and vehicle owner panels)
 Route::middleware(['web'])->group(function () {
     Route::get('/fcm/auth-check', [FcmController::class, 'authCheck'])->name('fcm.auth-check');
-});
-Route::post('/payment/webhook', [\App\Http\Controllers\Api\PaymentController::class, 'waveWebhook']);
-
-Route::middleware(['web', 'auth:web'])->group(function () {
     Route::post('/fcm/token', [FcmController::class, 'store'])->name('fcm.store');
     Route::get('/fcm/config', [FcmController::class, 'config'])->name('fcm.config');
 });
+
+Route::post('/payment/webhook', [\App\Http\Controllers\Api\PaymentController::class, 'waveWebhook']);
 }

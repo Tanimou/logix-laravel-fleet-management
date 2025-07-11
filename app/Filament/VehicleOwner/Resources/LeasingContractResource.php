@@ -22,11 +22,13 @@ class LeasingContractResource extends Resource
 
     protected static ?string $navigationLabel = 'Mes Contrats';
 
+    protected static ?string $navigationGroup = 'Gestion des contrats';
+
     protected static ?string $modelLabel = 'Contrat de Location';
 
     protected static ?string $pluralModelLabel = 'Contrats de Location';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {

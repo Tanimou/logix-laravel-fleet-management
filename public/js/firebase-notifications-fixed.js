@@ -225,19 +225,19 @@ async function getFCMToken() {
     }
 }
 
-// Register FCM token with backend using auto-setup endpoint
+// Register FCM token with backend using unified endpoint
 async function registerToken() {
     try {
         if (!fcmToken) {
             throw new Error('No FCM token available');
         }
 
-        console.log('Registering FCM token with user panel backend...');
+        console.log('Registering FCM token with backend...');
 
         // Check authentication status first
         const authCheck = await checkAuthenticationStatus();
         if (!authCheck.authenticated) {
-            throw new Error('Please login to user panel to register FCM token');
+            throw new Error(`Please login to ${authCheck.panel || 'a'} panel to register FCM token`);
         }
 
         if (!authCheck.supports_fcm) {
@@ -246,6 +246,7 @@ async function registerToken() {
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
+        // Use main FCM endpoint that now handles both user types intelligently
         const response = await fetch('/fcm/token', {
             method: 'POST',
             headers: {
@@ -260,7 +261,7 @@ async function registerToken() {
                 device_info: {
                     platform: 'web',
                     user_agent: navigator.userAgent,
-                    panel: 'user'
+                    panel: authCheck.panel || 'unknown'
                 }
             })
         });
@@ -269,7 +270,7 @@ async function registerToken() {
 
         if (!response.ok) {
             if (response.status === 401) {
-                throw new Error('Authentication required - please login to user panel');
+                throw new Error(`Authentication required - please login to ${authCheck.panel || 'appropriate'} panel`);
             }
             if (response.status === 419) {
                 throw new Error('CSRF token expired - please refresh the page');
@@ -278,6 +279,7 @@ async function registerToken() {
         }
 
         console.log('Token registration successful:', result);
+        console.log(`Registered for ${result.data?.panel || 'unknown'} panel`);
         //showLocalToast('success', 'Success!', result.message);
 
         // Update token display
@@ -308,13 +310,21 @@ async function checkAuthenticationStatus() {
         if (response.ok) {
             const result = await response.json();
             console.log('Auth status:', result);
+
+            // Log additional panel information
+            if (result.authenticated) {
+                console.log(`Authenticated as ${result.user_type} in ${result.panel} panel (Guard: ${result.guard})`);
+            } else {
+                console.log('No authentication found in any panel');
+            }
+
             return result;
         }
 
-        return { authenticated: false, panel: 'user' };
+        return { authenticated: false, panel: null };
     } catch (error) {
         console.error('Auth check failed:', error);
-        return { authenticated: false, panel: 'user' };
+        return { authenticated: false, panel: null };
     }
 }
 // Check FCM status

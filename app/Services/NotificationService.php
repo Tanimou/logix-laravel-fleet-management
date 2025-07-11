@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Models\Notification;
 use App\Models\User;
+use App\Models\VehicleOwner;
 use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Messaging\CloudMessage;
@@ -76,10 +77,12 @@ class NotificationService
         // Try to find the target user - first as admin, then as regular user
         $admin = User::find($target);
         $user = User::where('profile_id', $target)->first();
+        $vehicleowner = VehicleOwner::find($target);
 
         Log::info('Notification targets', [
             'admin' => $admin ? $admin->id : 'Not found',
-            'user' => $user ? $user->id : 'Not found'
+            'user' => $user ? $user->id : 'Not found',
+            'vehicleowner' => $vehicleowner ? $vehicleowner->id : 'Not found'
         ]);
 
         $response = null;
@@ -135,6 +138,28 @@ class NotificationService
             Log::info('No FCM token found for user', ['user_id' => $user->id]);
         }
 
+        // Check if vehicle owner has FCM token and send notification
+        if ($vehicleowner && $vehicleowner->fcm_token) {
+            Log::info('Sending notification to vehicle owner', [
+                'vehicle_owner_name' => $vehicleowner->name,
+                'token_prefix' => substr($vehicleowner->fcm_token, 0, 20) . '...'
+            ]);
+            $vehicleOwnerResponse = self::sendFcmNotificationToToken(
+                $vehicleowner->fcm_token,
+                $title,
+                $body,
+                self::prepareNotificationData($notification)
+            );
+            if (!$vehicleOwnerResponse) {
+                $vehicleowner->fcm_token = null;
+                $vehicleowner->save();
+                Log::info('Removed invalid FCM token from vehicle owner', ['vehicle_owner_id' => $vehicleowner->id]);
+            } else {
+                $response = $vehicleOwnerResponse;
+            }
+        } elseif ($vehicleowner) {
+            Log::info('No FCM token found for vehicle owner', ['vehicle_owner_id' => $vehicleowner->id]);
+        }
         return $response;
     }
 

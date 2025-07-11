@@ -142,14 +142,5 @@ class User extends Authenticatable implements AuditableContract
         }
     }
     
-    /**
-     * Get the routing key for Firebase notifications.
-     * This is used by the Firebase notification channel.
-     * 
-     * @return array|null
-     */
-    public function routeNotificationForFirebase()
-    {
-        return $this->fcm_tokens;
-    }
+
 }

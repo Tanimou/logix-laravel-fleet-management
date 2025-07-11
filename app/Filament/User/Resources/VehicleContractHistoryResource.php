@@ -7,6 +7,8 @@ use App\Models\ActionLogs;
 use App\Models\VehicleContract;
 use App\Models\Fleet;
 use Carbon\Carbon;
+use App\Models\CompanyAccount;
+use App\Enums\ContractTypeEnum;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -25,17 +27,60 @@ class VehicleContractHistoryResource extends Resource
 {
     protected static ?string $model = ActionLogs::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-clock';
-    protected static ?string $navigationGroup = 'Gestion de flotte';
-    protected static ?string $navigationLabel = 'Historique de contrat de véhicules';
-    protected static ?int $navigationSort = 40;
 
     public static function getPluralModelLabel(): string
     {
         return 'Historique des contrats de véhicules';
     }
+    public static function getNavigationIcon(): ?string
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
 
-    
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 'heroicon-o-clock';
+        }
+
+        return null;
+    }
+    public static function getNavigationGroup(): ?string
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
+
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 'Gestion de flotte';
+        }
+
+        return null;
+    }
+        public static function getNavigationLabel(): string
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
+
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 'Historique de contrat de véhicules';
+        }
+
+        // Return a default label if not MANAGEMENT to satisfy return type
+        return '';
+    }
+        public static function getNavigationSort(): ?int
+    {
+        $user = Auth::user();
+        $companyAccount = CompanyAccount::find($user->company_account_id);
+        $company = $companyAccount ? $companyAccount->company : null;
+
+        if ($company && $company->contract_type === ContractTypeEnum::MANAGEMENT) {
+            return 40;
+        }
+
+        return null;
+    }
     // Set this resource to be read-only
     public static function canCreate(): bool
     {

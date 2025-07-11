@@ -18,7 +18,7 @@ class Dashboard extends BaseDashboard
 
     public function getHeading(): string
     {
-        return 'Bienvenue sur votre espace véhicule';
+        return 'Bienvenue sur votre espace propriétaire de véhicule';
     }
 
     public function getSubheading(): ?string
