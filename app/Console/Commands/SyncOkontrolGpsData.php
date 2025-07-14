@@ -10,9 +10,9 @@ use App\Models\Vehicle;
 use App\Models\VehicleGpsData;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use JsonException; // Added import for global JsonException
 
 class SyncOkontrolGpsData extends Command
 {
@@ -54,8 +54,22 @@ class SyncOkontrolGpsData extends Command
                 Log::error('Error fetching data from Okontrol', ['company' => $company->id, 'status' => $response->status()]);
                 continue;
             }
-            $data = $response->json();
-            Log::info('Okontrol GPS data fetched successfully', ['data' => $data]);
+            $raw = $response->body();
+
+            /* Strip UTF-8 BOM if present */
+            $raw = ltrim($raw, "\xEF\xBB\xBF");     // 0xEFBBBF = UTF-8 BOM bytes
+
+            /* Ensure UTF-8 encoding (just in case) */
+            $raw = mb_convert_encoding($raw, 'UTF-8', 'UTF-8');
+
+            /* Decode with exceptions so failures are obvious */
+            try {
+                $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException $e) {
+                Log::error('Failed to decode JSON', ['error' => $e->getMessage()]);
+                
+                throw $e;      // or handle it as you like
+            }            //$data = json_decode($response->body());
             if (!isset($data['root']['VehicleData'])) continue;
             $vehicles = Vehicle::where('company_account_id', $company->id)
                 ->where('gps_vendor', $vendor->id)
