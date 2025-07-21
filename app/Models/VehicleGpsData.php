@@ -40,10 +40,10 @@ class VehicleGpsData extends BaseModel
         'door_status' => 'array',
     ];
 
-    // public function vehicle()
-    // {
-    //     return $this->belongsTo(Vehicle::class, 'vehicle','id');
-    // }
+    public function vehicle()
+    {
+        return $this->belongsTo(Vehicle::class, 'vehicle','id');
+    }
 
     public function vendor()
     {

@@ -137,4 +137,44 @@ class Vehicle extends BaseModel implements AuditableContract
     {
         return $this->belongsTo(LeasingContract::class, 'leasing_contract_id');
     }
+
+    /**
+     * Get trip data for this vehicle
+     */
+    public function tripData()
+    {
+        return $this->hasMany(TripData::class, 'vehicle', 'id');
+    }
+
+    /**
+     * Get maintenance records for this vehicle
+     */
+    public function maintenances()
+    {
+        return $this->hasMany(VehicleMaintenance::class, 'vehicle_id', 'id');
+    }
+
+    /**
+     * Get claim notices for this vehicle
+     */
+    public function claimNotices()
+    {
+        return $this->hasMany(ClaimNotice::class, 'vehicle_id', 'id');
+    }
+
+    /**
+     * Get GPS data for this vehicle
+     */
+    public function gpsData()
+    {
+        return $this->hasMany(VehicleGpsData::class, 'vehicle', 'id');
+    }
+
+    /**
+     * Get driver assignments for this vehicle
+     */
+    public function driverAssignments()
+    {
+        return $this->hasMany(DriverAssignment::class, 'vehicle_id', 'id');
+    }
 }

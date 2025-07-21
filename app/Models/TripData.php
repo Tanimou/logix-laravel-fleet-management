@@ -54,4 +54,12 @@ class TripData extends BaseModel
     {
         return $this->belongsTo(CompanyAccount::class, 'company');
     }
+
+    /**
+     * Get the vehicle for this trip
+     */
+    public function vehicle()
+    {
+        return $this->belongsTo(Vehicle::class, 'vehicle', 'id');
+    }
 }
