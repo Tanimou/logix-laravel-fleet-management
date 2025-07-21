@@ -373,17 +373,14 @@ class AdvancedReportsService
     }
 
     /**
-     * Générer le rapport financier par contrat
+     * Générer le rapport financier par contrat (leasing uniquement)
      */
     public function getFinancialContractReport(string $leasingContractId, Carbon $startDate, Carbon $endDate): array
     {
         $contract = LeasingContract::findOrFail($leasingContractId);
+        Log::info("Generating financial report for leasing contract ID: {$leasingContractId} from {$startDate->toDateString()} to {$endDate->toDateString()}");
         
-        if ($contract->location_type === LocationTypeEnum::FIXED) {
-            return $this->getLeasingContractFinancialReport($contract, $startDate, $endDate);
-        } else {
-            return $this->getManagementContractFinancialReport($contract, $startDate, $endDate);
-        }
+        return $this->getLeasingContractFinancialReport($contract, $startDate, $endDate);
     }
 
     /**
@@ -623,6 +620,7 @@ class AdvancedReportsService
     {
         $rentPayments = RentPayment::where('leasing_contract_id', $contract->id)
             ->whereBetween('due_date', [$startDate, $endDate])
+            ->orWhereBetween('paid_at', [$startDate, $endDate])
             ->get();
         
         $totalDue = $rentPayments->sum('amount_due');
@@ -640,38 +638,6 @@ class AdvancedReportsService
         ];
     }
 
-    private function getManagementContractFinancialReport(LeasingContract $contract, Carbon $startDate, Carbon $endDate): array
-    {
-        $vehicles = $contract->vehicles;
-        $totalRevenue = 0;
-        $totalExpenses = 0;
-        
-        foreach ($vehicles as $vehicle) {
-            $revenue = DriverPayment::where('vehicle_id', $vehicle->id)
-                ->whereBetween('payment_date', [$startDate, $endDate])
-                ->sum('pay_amount') ?? 0;
-            
-            // Simulation des frais (à remplacer par de vraies données)
-            $expenses = $revenue * 0.15; // 15% de commission gestionnaire
-            
-            $totalRevenue += $revenue;
-            $totalExpenses += $expenses;
-        }
-        
-        $netToOwner = $totalRevenue - $totalExpenses;
-        $amountsPaid = 0; // À implémenter selon votre logique de paiement
-        $remainingToPay = $netToOwner - $amountsPaid;
-        
-        return [
-            'contract_type' => 'management',
-            'contract' => $contract,
-            'gross_revenue' => $totalRevenue,
-            'fees_and_charges' => $totalExpenses,
-            'net_to_owner' => $netToOwner,
-            'amounts_paid' => $amountsPaid,
-            'remaining_to_pay' => $remainingToPay
-        ];
-    }
 
     private function getManagerPerspectiveProfitability(Vehicle $vehicle, Carbon $startDate, Carbon $endDate): array
     {
@@ -1369,26 +1335,25 @@ class AdvancedReportsService
         
         // Paiements de loyer
         $rentPayments = RentPayment::where('leasing_contract_id', $leasingContractId)
-            ->whereBetween('payment_date', [$startDate, $endDate])
-            ->with(['vehicle'])
+            ->whereBetween('paid_at', [$startDate, $endDate])
+            ->orWhereBetween('due_date', [$startDate, $endDate])
             ->get();
 
         // Calculs financiers
-        $totalPayments = $rentPayments->sum('amount');
-        $expectedPayments = $contractVehicles->count() * $contract->monthly_rate * 
-            $startDate->diffInMonths($endDate);
+        $totalPayments = $rentPayments->sum('amount_paid');
+        $expectedPayments = $rentPayments->sum('amount_due');
         $paymentRate = $expectedPayments > 0 ? ($totalPayments / $expectedPayments) * 100 : 0;
-
+        $balance = $expectedPayments - $totalPayments;
         return [
             'contract' => $contract,
             'vehicles' => $contractVehicles,
             'rent_payments' => $rentPayments,
-            'financial_summary' => [
-                'total_payments' => $totalPayments,
-                'expected_payments' => $expectedPayments,
-                'payment_rate' => round($paymentRate, 2),
-                'outstanding_amount' => max(0, $expectedPayments - $totalPayments),
-            ],
+            'total_payments' => $totalPayments,
+            'balance' => $balance,
+            'expected_payments' => $expectedPayments,
+            'payment_rate' => round($paymentRate, 2),
+            'outstanding_amount' => max(0, $expectedPayments - $totalPayments),
+            
         ];
     }
 

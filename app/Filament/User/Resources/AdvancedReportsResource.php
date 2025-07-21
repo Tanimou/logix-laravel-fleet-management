@@ -5,7 +5,6 @@ namespace App\Filament\User\Resources;
 use App\Filament\User\Resources\AdvancedReportsResource\Pages;
 use App\Models\Vehicle;
 use App\Models\LeasingContract;
-use App\Models\Driver;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -13,6 +12,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class AdvancedReportsResource extends Resource
 {
@@ -112,7 +112,7 @@ class AdvancedReportsResource extends Resource
 
     public static function getPages(): array
     {
-        return [
+        $pages = [
             'index' => Pages\ListAdvancedReports::route('/'),
             'view' => Pages\ViewAdvancedReport::route('/view/{type}'),
             'fleet-performance' => Pages\FleetPerformanceReport::route('/fleet-performance'),
@@ -120,9 +120,12 @@ class AdvancedReportsResource extends Resource
             'driver-performance' => Pages\DriverPerformanceReport::route('/driver-performance'),
             'fuel-consumption' => Pages\FuelConsumptionReport::route('/fuel-consumption'),
             'incidents-security' => Pages\IncidentsSecurityReport::route('/incidents-security'),
-            'financial-contract' => Pages\FinancialContractReport::route('/financial-contract'),
             'vehicle-profitability' => Pages\VehicleProfitabilityReport::route('/vehicle-profitability'),
+            // Always register the financial contract route, but control access in the page class
+            'financial-contract' => Pages\FinancialContractReport::route('/financial-contract'),
         ];
+
+        return $pages;
     }
 
     public static function getEloquentQuery(): Builder
@@ -137,7 +140,13 @@ class AdvancedReportsResource extends Resource
     public static function getAvailableReports(): array
     {
         $user = Auth::user();
-        $userRole = $user->is_super_user ? 'manager' : 'user';
+        $userRole = $user && $user->is_super_user ? 'manager' : 'user';
+        
+        // Check company contract type for conditional reports
+        $companyAccount = $user ? $user->companyAccount : null;
+        $contractType = $companyAccount && $companyAccount->company 
+            ? $companyAccount->company->contract_type 
+            : null;
 
         $reports = [
             [
@@ -191,16 +200,6 @@ class AdvancedReportsResource extends Resource
                 'route' => 'incidents-security',
             ],
             [
-                'report_type' => 'financial_contract',
-                'title' => 'Rapports Financiers par Contrat',
-                'description' => 'Assurer une transparence financière totale en fonction du modèle contractuel',
-                'available_for' => 'both',
-                'icon' => 'heroicon-o-banknotes',
-                'color' => 'yellow',
-                'category' => 'Finance',
-                'route' => 'financial-contract',
-            ],
-            [
                 'report_type' => 'vehicle_profitability',
                 'title' => 'Rentabilité des Véhicules',
                 'description' => 'Fournir le bilan final : un véhicule est-il profitable ?',
@@ -211,6 +210,20 @@ class AdvancedReportsResource extends Resource
                 'route' => 'vehicle-profitability',
             ],
         ];
+
+        // Add financial contract report only for companies with leasing contract type
+        if ($contractType === \App\Enums\ContractTypeEnum::LEASING) {
+            $reports[] = [
+                'report_type' => 'financial_contract',
+                'title' => 'Rapports Financiers par Contrat',
+                'description' => 'Assurer une transparence financière totale pour les contrats de location',
+                'available_for' => 'both',
+                'icon' => 'heroicon-o-banknotes',
+                'color' => 'yellow',
+                'category' => 'Finance',
+                'route' => 'financial-contract',
+            ];
+        }
 
         return collect($reports)->filter(function ($report) use ($userRole) {
             return $report['available_for'] === 'both' || 

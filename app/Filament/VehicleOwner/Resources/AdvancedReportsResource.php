@@ -112,16 +112,19 @@ class AdvancedReportsResource extends Resource
 
     public static function getPages(): array
     {
-        return [
+        $pages = [
             'index' => Pages\AdvancedReportsDashboard::route('/'),
             'fleet-performance' => Pages\FleetPerformanceReport::route('/fleet-performance'),
             'maintenance' => Pages\MaintenanceReport::route('/maintenance'),
             'driver-performance' => Pages\DriverPerformanceReport::route('/driver-performance'),
             'fuel-consumption' => Pages\FuelConsumptionReport::route('/fuel-consumption'),
             'incidents-security' => Pages\IncidentsSecurityReport::route('/incidents-security'),
-            'financial-contract' => Pages\FinancialContractReport::route('/financial-contract'),
             'vehicle-profitability' => Pages\VehicleProfitabilityReport::route('/vehicle-profitability'),
+            'financial-contract' => Pages\FinancialContractReport::route('/financial-contract'),
         ];
+
+
+        return $pages;
     }
 
     public static function getEloquentQuery(): Builder
@@ -135,7 +138,7 @@ class AdvancedReportsResource extends Resource
      */
     public static function getAvailableReports(): array
     {
-        $user = Auth::user();
+        $user = Auth::guard('vehicleowner')->user();
         $userRole = 'owner'; // Vehicle owner context
 
         $reports = [
@@ -190,16 +193,6 @@ class AdvancedReportsResource extends Resource
                 'route' => 'incidents-security',
             ],
             [
-                'report_type' => 'financial_contract',
-                'title' => 'Rapports Financiers par Contrat',
-                'description' => 'Assurer une transparence financière totale en fonction du modèle contractuel',
-                'available_for' => 'both',
-                'icon' => 'heroicon-o-banknotes',
-                'color' => 'yellow',
-                'category' => 'Finance',
-                'route' => 'financial-contract',
-            ],
-            [
                 'report_type' => 'vehicle_profitability',
                 'title' => 'Rentabilité des Véhicules',
                 'description' => 'Fournir le bilan final : un véhicule est-il profitable ?',
@@ -209,7 +202,18 @@ class AdvancedReportsResource extends Resource
                 'category' => 'Analyse',
                 'route' => 'vehicle-profitability',
             ],
+            [
+                'report_type' => 'financial_contract',
+                'title' => 'Rapports Financiers par Contrat',
+                'description' => 'Assurer une transparence financière totale en fonction du modèle contractuel',
+                'available_for' => 'both',
+                'icon' => 'heroicon-o-banknotes',
+                'color' => 'yellow',
+                'category' => 'Finance',
+                'route' => 'financial-contract',
+            ],
         ];
+
 
         return collect($reports)->filter(function ($report) use ($userRole) {
             return $report['available_for'] === 'both' || 
