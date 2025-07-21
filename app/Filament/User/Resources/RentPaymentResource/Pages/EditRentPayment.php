@@ -30,6 +30,11 @@ class EditRentPayment extends EditRecord
         // If payment is now fully paid, cancel any pending reminders
         if ($this->record->status === 'paid') {
             $this->record->reminder_sent_at = null;
+            $this->record->paid_at = now();
+            $this->record->save();
+        }
+        if ($this->record->status === 'partially_paid') {
+            $this->record->paid_at = now();
             $this->record->save();
         }
     }

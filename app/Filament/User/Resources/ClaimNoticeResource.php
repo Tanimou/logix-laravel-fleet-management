@@ -167,12 +167,14 @@ class ClaimNoticeResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('Date du sinistre')
+                TextColumn::make('claim_date')
                     ->dateTime('d-m-Y H:i')
                     ->sortable()
+                    ->label('Date du sinistre')
                     ->searchable(),
                 
-                TextColumn::make('Lieu du sinistre')
+                TextColumn::make('claim_location')
+                    ->label('Lieu du sinistre')
                     ->sortable()
                     ->searchable(),
                 
