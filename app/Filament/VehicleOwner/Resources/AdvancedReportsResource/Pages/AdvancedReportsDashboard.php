@@ -45,16 +45,6 @@ class AdvancedReportsDashboard extends Page
                 'route' => 'maintenance',
             ],
             [
-                'report_type' => 'driver_performance',
-                'title' => 'Performance des Conducteurs',
-                'description' => 'Évaluer la performance des conducteurs sur des critères objectifs',
-                'available_for' => 'manager',
-                'icon' => 'heroicon-o-users',
-                'color' => 'indigo',
-                'category' => 'Ressources Humaines',
-                'route' => 'driver-performance',
-            ],
-            [
                 'report_type' => 'fuel_consumption',
                 'title' => 'Consommation de Carburant',
                 'description' => 'Suivre et optimiser le premier poste de dépense',

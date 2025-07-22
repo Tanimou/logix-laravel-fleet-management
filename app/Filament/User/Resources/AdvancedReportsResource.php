@@ -170,16 +170,6 @@ class AdvancedReportsResource extends Resource
                 'route' => 'maintenance',
             ],
             [
-                'report_type' => 'driver_performance',
-                'title' => 'Performance des Conducteurs',
-                'description' => 'Évaluer la performance des conducteurs sur des critères objectifs',
-                'available_for' => 'manager',
-                'icon' => 'heroicon-o-users',
-                'color' => 'indigo',
-                'category' => 'Ressources Humaines',
-                'route' => 'driver-performance',
-            ],
-            [
                 'report_type' => 'fuel_consumption',
                 'title' => 'Consommation de Carburant',
                 'description' => 'Suivre et optimiser le premier poste de dépense',
@@ -223,6 +213,19 @@ class AdvancedReportsResource extends Resource
                 'category' => 'Finance',
                 'route' => 'financial-contract',
             ];
+        }
+        if ($contractType === \App\Enums\ContractTypeEnum::MANAGEMENT) {
+            $reports[] = [
+                'report_type' => 'driver_performance',
+                'title' => 'Performance des Conducteurs',
+                'description' => 'Évaluer la performance des conducteurs sur des critères objectifs',
+                'available_for' => 'manager',
+                'icon' => 'heroicon-o-users',
+                'color' => 'indigo',
+                'category' => 'Ressources Humaines',
+                'route' => 'driver-performance',
+            ];
+
         }
 
         return collect($reports)->filter(function ($report) use ($userRole) {

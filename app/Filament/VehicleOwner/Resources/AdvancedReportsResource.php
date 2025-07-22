@@ -116,7 +116,6 @@ class AdvancedReportsResource extends Resource
             'index' => Pages\AdvancedReportsDashboard::route('/'),
             'fleet-performance' => Pages\FleetPerformanceReport::route('/fleet-performance'),
             'maintenance' => Pages\MaintenanceReport::route('/maintenance'),
-            'driver-performance' => Pages\DriverPerformanceReport::route('/driver-performance'),
             'fuel-consumption' => Pages\FuelConsumptionReport::route('/fuel-consumption'),
             'incidents-security' => Pages\IncidentsSecurityReport::route('/incidents-security'),
             'vehicle-profitability' => Pages\VehicleProfitabilityReport::route('/vehicle-profitability'),

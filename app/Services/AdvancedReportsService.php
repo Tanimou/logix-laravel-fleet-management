@@ -36,7 +36,7 @@ class AdvancedReportsService
         $query = Vehicle::where('company_account_id', $companyAccountId);
         
         if ($vehicleCategory) {
-            $query->where('vehicle_category', $vehicleCategory);
+            $query->where('vehicle_category', $vehicleCategory?->value ?? $vehicleCategory);
         }
         return $query;
     }
@@ -214,8 +214,11 @@ class AdvancedReportsService
             ? $companyAccount->company->vehicle_category 
             : null;
         
+        // Convert enum to string if it's an enum object
+        $vehicleCategoryString = $vehicleCategory?->value ?? null;
+        
         foreach ($drivers as $driver) {
-            $driverPerformance = $this->calculateDriverPerformance($driver->id, $startDate, $endDate, $companyAccountId, $vehicleCategory);
+            $driverPerformance = $this->calculateDriverPerformance($driver->id, $startDate, $endDate, $companyAccountId, $vehicleCategoryString);
             $driverPerformances[] = array_merge(['driver' => $driver], $driverPerformance);
         }
         
@@ -507,7 +510,7 @@ class AdvancedReportsService
         return $vehicleCount > 0 ? ($totalDowntime / $vehicleCount) / 60 : 0; // Convertir en heures
     }
 
-    private function getVehiclesNeedingAttention(string $companyAccountId, string $vehicleOwnerId = null): Collection
+    private function getVehiclesNeedingAttention(string $companyAccountId, ?string $vehicleOwnerId = null): Collection
     {
         $query = $this->getFilteredVehiclesQuery($companyAccountId)
             ->where(function ($query) {
@@ -537,64 +540,162 @@ class AdvancedReportsService
         return $query->get();
     }
 
+    /**
+     * Calculate total distance traveled by a driver across all assigned vehicles
+     * within a specified date range using driver assignments and GPS odometer data
+     */
+    public function calculateDriverDistance(string $driverId, Carbon $startDate, Carbon $endDate): float
+    {
+        // Get all driver assignments within the date range
+        $assignments = DriverAssignment::where('driver_id', $driverId)
+            ->whereBetween('assigned_from', [$startDate, $endDate])
+            ->get();
+
+        if ($assignments->isEmpty()) {
+            return 0;
+        }
+
+        $totalDistance = 0;
+
+        // For each assignment, calculate distance for the assigned vehicle
+        foreach ($assignments as $assignment) {
+            $vehicleDistance = $this->calculateVehicleDistanceFromGPS(
+                $assignment->vehicle_id, 
+                $startDate, 
+                $endDate
+            );
+            
+            $totalDistance += $vehicleDistance;
+        }
+
+        return round($totalDistance, 2);
+    }
+
+    /**
+     * Calculate distance for a specific vehicle using GPS odometer data
+     */
+    private function calculateVehicleDistanceFromGPS(string $vehicleId, Carbon $startDate, Carbon $endDate): float
+    {
+        // Get unique GPS data for the vehicle within date range, ordered by time
+        $gpsData = VehicleGpsData::where('vehicle', $vehicleId)
+            ->whereBetween('gps_time', [$startDate, $endDate])
+            ->whereNotNull('odometer')
+            ->distinct()
+            ->pluck('odometer');
+
+        if ($gpsData->isEmpty() || $gpsData->count() < 2) {
+            return 0;
+        }
+
+        // Calculate distance as difference between max and min odometer readings
+        $maxOdometer = $gpsData->max();
+        $minOdometer = $gpsData->min();
+        $distance = $maxOdometer - $minOdometer;
+
+        // Return only positive distances (handle odometer resets)
+        return max(0, $distance);
+    }
+
     private function calculateDriverPerformance(string $driverId, Carbon $startDate, Carbon $endDate, ?string $companyAccountId = null, ?string $vehicleCategory = null): array
     {
-        // Récupérer le nom du conducteur
+        // Get driver info once
         $driver = Driver::find($driverId);
-        $driverName = $driver ? $driver->full_name : null;
-        
-        // Score de sécurité (basé sur les incidents) - filter by vehicle category if provided
-        $incidentsQuery = ClaimNotice::where('driver_id', $driverId)
-            ->whereBetween('claim_date', [$startDate, $endDate]);
-            
-        if ($companyAccountId && $vehicleCategory) {
-            $incidentsQuery->whereHas('vehicle', function ($q) use ($companyAccountId, $vehicleCategory) {
-                $q->where('company_account_id', $companyAccountId)
-                  ->where('vehicle_category', $vehicleCategory);
-            });
+        if (!$driver) {
+            return $this->getEmptyDriverPerformance();
         }
-        
-        $incidents = $incidentsQuery->count();
-        
-        $safetyScore = max(0, 100 - ($incidents * 10)); // -10 points par incident
-        
-        // Indice de rentabilité - filter by vehicle category if provided
-        $revenueQuery = DriverPayment::where('driver_id', $driverId)
-            ->whereBetween('payment_date', [$startDate, $endDate]);
+
+        // Get driver assignments for the period to reduce repeated queries
+        $assignments = DriverAssignment::where('driver_id', $driverId)
+            ->whereBetween('assigned_from', [$startDate, $endDate])
+            ->with('vehicle')
+            ->get();
+
+        $assignedVehicleIds = $assignments->pluck('vehicle_id')->unique();
+
+        // Build base vehicle query with filters
+        $vehicleQuery = function ($q) use ($companyAccountId, $vehicleCategory, $assignedVehicleIds) {
+            $q->whereIn('id', $assignedVehicleIds);
             
-        if ($companyAccountId && $vehicleCategory) {
-            $revenueQuery->whereHas('vehicle', function ($q) use ($companyAccountId, $vehicleCategory) {
-                $q->where('company_account_id', $companyAccountId)
-                  ->where('vehicle_category', $vehicleCategory);
-            });
-        }
-        
-        $revenue = $revenueQuery->sum('pay_amount') ?? 0;
-        
-        // Compter les voyages en utilisant le nom du conducteur
-        $trips = 0;
-        if ($driverName) {
-            $trips = TripData::where('driver_name', $driverName)
+            if ($companyAccountId) {
+                $q->where('company_account_id', $companyAccountId);
+            }
+            
+            if ($vehicleCategory) {
+                $q->where('vehicle_category', $vehicleCategory);
+            }
+        };
+
+        // Calculate incidents count with optimized query
+        $incidentsCount = ClaimNotice::where('driver_id', $driverId)
+            ->whereBetween('claim_date', [$startDate, $endDate])
+            ->when($companyAccountId || $vehicleCategory, function ($query) use ($vehicleQuery) {
+                $query->whereHas('vehicle', $vehicleQuery);
+            })
+            ->count();
+
+        // Calculate revenue with optimized query
+        $totalRevenue = DriverPayment::where('driver_id', $driverId)
+            ->whereBetween('payment_date', [$startDate, $endDate])
+            ->when($companyAccountId || $vehicleCategory, function ($query) use ($vehicleQuery) {
+                $query->whereHas('vehicle', $vehicleQuery);
+            })
+            ->sum('pay_amount') ?? 0;
+
+        // Calculate trips using driver name
+        $totalTrips = $driver->full_name ? 
+            TripData::where('driver_name', $driver->full_name)
                 ->whereBetween('start_time', [$startDate, $endDate])
-                ->count();
-        }
+                ->count() : 0;
+
+        // Calculate total distance
+        $totalDistance = $this->calculateDriverDistance($driverId, $startDate, $endDate);
+
+        // Calculate maintenance costs for assigned vehicles
+        $maintenanceCosts = VehicleMaintenance::whereHas('vehicle', $vehicleQuery)
+            ->whereBetween('maintenance_start_date', [$startDate, $endDate])
+            ->sum('maintenance_cost') ?? 0;
+
+        // Calculate performance metrics
+        $safetyScore = max(0, 100 - ($incidentsCount * 10));
         
-        $profitabilityIndex = $trips > 0 ? min(100, ($revenue / $trips) / 10) : 0;
+        $energyEfficiency = ($totalRevenue > 0 && $totalDistance > 0) ? 
+            ($totalRevenue / $totalDistance) : 0;
         
-        // Taux de conformité (simulation)
-        $complianceRate = rand(70, 100); // À remplacer par de vraies données
+        // Fix productivity calculation: avoid division by zero and use proper logic
+        $productivity = ($totalRevenue > 0 && $maintenanceCosts >= 0) ? 
+            ($totalRevenue  / max($maintenanceCosts, 1)) * 100 : 0;
         
-        // Score de performance pondéré
-        $performanceScore = (0.4 * $safetyScore) + (0.4 * $profitabilityIndex) + (0.2 * $complianceRate);
-        
+        // Weighted performance score
+        $performanceScore = (0.4 * $safetyScore) + (0.4 * $productivity) + (0.2 * $energyEfficiency);
+
         return [
             'safety_score' => round($safetyScore, 1),
-            'profitability_index' => round($profitabilityIndex, 1),
-            'compliance_rate' => round($complianceRate, 1),
+            'rendement_energetique' => round($energyEfficiency, 2),
             'performance_score' => round($performanceScore, 1),
-            'total_revenue' => $revenue,
-            'total_trips' => $trips,
-            'incidents_count' => $incidents
+            'total_revenue' => $totalRevenue,
+            'total_trips' => $totalTrips,
+            'total_distance' => round($totalDistance, 2),
+            'incidents_count' => $incidentsCount,
+            'maintenance_costs' => $maintenanceCosts,
+            'productivity' => round($productivity, 1)
+        ];
+    }
+
+    /**
+     * Return empty performance data structure
+     */
+    private function getEmptyDriverPerformance(): array
+    {
+        return [
+            'safety_score' => 0,
+            'rendement_energetique' => 0,
+            'performance_score' => 0,
+            'total_revenue' => 0,
+            'total_trips' => 0,
+            'total_distance' => 0,
+            'incidents_count' => 0,
+            'maintenance_costs' => 0,
+            'productivity' => 0
         ];
     }
 
@@ -1156,53 +1257,7 @@ class AdvancedReportsService
     /**
      * Rapport de performance de conducteur pour un propriétaire de véhicule
      */
-    public function getDriverPerformanceReportForVehicleOwner(string $vehicleOwnerId, Carbon $startDate, Carbon $endDate, ?string $driverId = null): array
-    {
-        $vehiclesQuery = Vehicle::where('vehicle_owner', $vehicleOwnerId);
-        $vehicles = $vehiclesQuery->get();
-        $vehicleIds = $vehicles->pluck('id')->toArray();
-
-        // Récupérer les assignations de conducteurs pour les véhicules du propriétaire
-        $driversQuery = DriverAssignment::whereIn('vehicle_id', $vehicleIds)
-            ->whereBetween('assignment_date', [$startDate, $endDate])
-            ->with(['driver', 'vehicle']);
-
-        if ($driverId) {
-            $driversQuery->where('driver_id', $driverId);
-        }
-
-        $assignments = $driversQuery->get();
-        $drivers = $assignments->pluck('driver')->unique('id');
-
-        // Pour chaque conducteur, calculer les performances
-        $driverPerformanceData = [];
-        foreach ($drivers as $driver) {
-            $driverAssignments = $assignments->where('driver_id', $driver->id);
-            
-            $driverPerformanceData[] = [
-                'driver' => $driver,
-                'assignments_count' => $driverAssignments->count(),
-                'vehicles_assigned' => $driverAssignments->pluck('vehicle')->unique('id')->count(),
-                'total_trips' => rand(50, 200), // Simulé - à remplacer par vraies données
-                'total_distance' => rand(1000, 5000), // Simulé
-                'average_speed' => rand(30, 80), // Simulé
-                'fuel_efficiency' => rand(6, 12), // Simulé
-                'safety_score' => rand(70, 100), // Simulé
-            ];
-        }
-
-        return [
-            'vehicles' => $vehicles,
-            'drivers' => $drivers,
-            'assignments' => $assignments,
-            'performance_data' => $driverPerformanceData,
-            'summary' => [
-                'total_vehicles' => $vehicles->count(),
-                'total_drivers' => $drivers->count(),
-                'total_assignments' => $assignments->count(),
-            ]
-        ];
-    }
+    
 
     /**
      * Rapport de performance de la flotte pour un propriétaire de véhicule
