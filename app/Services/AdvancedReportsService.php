@@ -651,15 +651,21 @@ class AdvancedReportsService
             ->sum('maintenance_cost') ?? 0;
         
         $fuelCost = $this->calculateFuelCost($vehicle->id, $startDate, $endDate);
+        //si la company a un contrat de leasing et si le vehicle a un contrat de leasing actif
+        if ($vehicle->leasingContract && $vehicle->leasingContract->start_date <= now() && $vehicle->leasingContract->end_date >= now()) {
         $leasingCost = $this->calculateLeasingCost($vehicle, $startDate, $endDate);
+        } else {
+            // Si pas de contrat de leasing, on ne compte pas de coût de leasing
+            $leasingCost = 0;
+        }
         
         $totalCharges = $maintenanceCost + $fuelCost + $leasingCost;
         $netResult = $revenue - $totalCharges;
         
-        $distance = TripData::where('vehicle', $vehicle->id)
-            ->whereBetween('start_time', [$startDate, $endDate])
-            ->sum('distance') ?? 0;
-        
+        $distance = VehicleGpsData::where('vehicle', $vehicle->id)
+            ->whereBetween('gps_time', [$startDate, $endDate])
+            ->sum('odometer') ?? 0;
+
         // Protection contre la division par zéro
         $costPerKm = $distance > 0 ? $totalCharges / $distance : 0;
         
@@ -682,16 +688,9 @@ class AdvancedReportsService
     {
         if ($vehicle->leasingContract) {
             $rentReceived = RentPayment::where('leasing_contract_id', $vehicle->leasingContract->id)
-                ->whereBetween('due_date', [$startDate, $endDate])
+                ->whereBetween('paid_at', [$startDate, $endDate])
                 ->sum('amount_paid') ?? 0;
-        } else {
-            // Contrat de mise en gestion
-            $revenue = DriverPayment::where('vehicle_id', $vehicle->id)
-                ->whereBetween('payment_date', [$startDate, $endDate])
-                ->sum('pay_amount') ?? 0;
-            
-            $rentReceived = $revenue * 0.85; // 85% pour le propriétaire
-        }
+        } 
         
         $knownCharges = VehicleMaintenance::where('vehicle_id', $vehicle->id)
             ->whereBetween('maintenance_start_date', [$startDate, $endDate])
@@ -710,9 +709,9 @@ class AdvancedReportsService
 
     private function calculateFuelCost(string $vehicleId, Carbon $startDate, Carbon $endDate): float
     {
-        $distance = TripData::where('vehicle', $vehicleId)
-            ->whereBetween('start_time', [$startDate, $endDate])
-            ->sum('distance') ?? 0;
+        $distance = VehicleGpsData::where('vehicle', $vehicleId)
+            ->whereBetween('gps_time', [$startDate, $endDate])
+            ->sum('odometer') ?? 0;
         
         // Simulation (à remplacer par de vraies données)
         return $distance * 0.08 * 650; // 8L/100km * 650 FCFA/litre
@@ -724,7 +723,23 @@ class AdvancedReportsService
             return 0;
         }
         
-        $months = $startDate->diffInMonths($endDate) + 1;
+        $contractStartDate = Carbon::parse($vehicle->leasingContract->start_date);
+        $contractEndDate = Carbon::parse($vehicle->leasingContract->end_date);
+        
+        // Calculate effective start date (later of contract start or provided start date)
+        $effectiveStartDate = $contractStartDate->gt($startDate) ? $contractStartDate : $startDate;
+        
+        // Calculate effective end date (earlier of contract end or provided end date)
+        $effectiveEndDate = $contractEndDate->lt($endDate) ? $contractEndDate : $endDate;
+        
+        // If effective start is after effective end, no overlap exists
+        if ($effectiveStartDate->gt($effectiveEndDate)) {
+            return 0;
+        }
+        
+        $months = $effectiveStartDate->diffInMonths($effectiveEndDate) + 1;
+        //round months to be an integer
+        $months = min(1, round($months));
         return $vehicle->leasingContract->fixed_rent_amount * $months;
     }
 
@@ -1279,48 +1294,8 @@ class AdvancedReportsService
     {
         $vehicle = Vehicle::findOrFail($vehicleId);
         
-        // Revenus
-        $rentPayments = 0;
-        if ($vehicle->leasingContract) {
-            $rentPayments = RentPayment::where('leasing_contract_id', $vehicle->leasingContract->id)
-                ->whereBetween('payment_date', [$startDate, $endDate])
-                ->sum('amount');
-        }
-
-        // Coûts de maintenance
-        $maintenanceCosts = VehicleMaintenance::where('vehicle_id', $vehicleId)
-            ->where('status', 'completed')
-            ->whereBetween('completed_date', [$startDate, $endDate])
-            ->sum('cost');
-
-        // Autres coûts (simulés)
-        $fuelCosts = rand(200, 600);
-        $insuranceCosts = rand(100, 300);
-        $depreciation = rand(300, 800);
-
-        $totalCosts = $maintenanceCosts + $fuelCosts + $insuranceCosts + ($perspective === 'manager' ? $depreciation : 0);
-        $netProfit = $rentPayments - $totalCosts;
-        $profitMargin = $rentPayments > 0 ? ($netProfit / $rentPayments) * 100 : 0;
-
-        return [
-            'vehicle' => $vehicle,
-            'revenue' => [
-                'rent_payments' => $rentPayments,
-                'total_revenue' => $rentPayments,
-            ],
-            'costs' => [
-                'maintenance' => $maintenanceCosts,
-                'fuel' => $fuelCosts,
-                'insurance' => $insuranceCosts,
-                'depreciation' => $perspective === 'manager' ? $depreciation : 0,
-                'total_costs' => $totalCosts,
-            ],
-            'profitability' => [
-                'net_profit' => $netProfit,
-                'profit_margin' => round($profitMargin, 2),
-                'is_profitable' => $netProfit > 0,
-            ],
-        ];
+        // Use the same logic as getOwnerPerspectiveProfitability method
+        return $this->getOwnerPerspectiveProfitability($vehicle, $startDate, $endDate);
     }
 
     /**
