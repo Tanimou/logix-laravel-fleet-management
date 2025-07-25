@@ -103,62 +103,141 @@
                     🚗 Consommation par véhicule
                 </x-slot>
                 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-2 text-left">Véhicule</th>
-                                <th class="px-4 py-2 text-left">Marque/Modèle</th>
-                                <th class="px-4 py-2 text-left">Distance (km)</th>
-                                <th class="px-4 py-2 text-left">Carburant (L)</th>
-                                <th class="px-4 py-2 text-left">Coût (FCFA)</th>
-                                <th class="px-4 py-2 text-left">Consommation</th>
-                                <th class="px-4 py-2 text-left">Performance</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($reportData['vehicles'] as $vehicleData)
-                                <tr class="border-b hover:bg-gray-50">
-                                    <td class="px-4 py-2 font-medium">
-                                        {{ $vehicleData['vehicle']->plate_number ?? $vehicleData['vehicle']->temporary_plate_number ?? 'N/A' }}
-                                    </td>
-                                    <td class="px-4 py-2 text-gray-600">
-                                        {{ $vehicleData['vehicle']->brand ?? 'N/A' }} {{ $vehicleData['vehicle']->model ?? '' }}
-                                    </td>
-                                    <td class="px-4 py-2">{{ number_format($vehicleData['distance'], 0) }}</td>
-                                    <td class="px-4 py-2">{{ number_format($vehicleData['fuel_liters'], 1) }}</td>
-                                    <td class="px-4 py-2">{{ number_format($vehicleData['fuel_cost'], 0) }}</td>
-                                    <td class="px-4 py-2">
-                                        <span class="px-2 py-1 rounded-full text-xs font-medium
-                                            @if($vehicleData['consumption_per_100km'] <= 8) bg-green-100 text-green-800
-                                            @elseif($vehicleData['consumption_per_100km'] <= 10) bg-yellow-100 text-yellow-800
-                                            @else bg-red-100 text-red-800
-                                            @endif">
-                                            {{ number_format($vehicleData['consumption_per_100km'], 1) }} L/100km
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-2">
-                                        @if($vehicleData['consumption_per_100km'] <= 8)
-                                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                <x-heroicon-s-check-circle class="w-3 h-3 mr-1" />
-                                                Excellente
-                                            </span>
-                                        @elseif($vehicleData['consumption_per_100km'] <= 10)
-                                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                                                <x-heroicon-s-exclamation-circle class="w-3 h-3 mr-1" />
-                                                Correcte
-                                            </span>
-                                        @else
-                                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                                <x-heroicon-s-x-circle class="w-3 h-3 mr-1" />
-                                                À améliorer
-                                            </span>
-                                        @endif
-                                    </td>
+                <div class="space-y-4">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-2 text-left">Véhicule</th>
+                                    <th class="px-4 py-2 text-left">Marque/Modèle</th>
+                                    <th class="px-4 py-2 text-left">Distance (km)</th>
+                                    <th class="px-4 py-2 text-left">Carburant (L)</th>
+                                    <th class="px-4 py-2 text-left">Coût (FCFA)</th>
+                                    <th class="px-4 py-2 text-left">Consommation</th>
+                                    <th class="px-4 py-2 text-left">Performance</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach($this->getPaginatedVehicles() as $vehicleData)
+                                    <tr class="border-b hover:bg-gray-50">
+                                        <td class="px-4 py-2 font-medium">
+                                            {{ $vehicleData['vehicle']->plate_number ?? $vehicleData['vehicle']->temporary_plate_number ?? 'N/A' }}
+                                        </td>
+                                        <td class="px-4 py-2 text-gray-600">
+                                            {{ $vehicleData['vehicle']->brand ?? 'N/A' }} {{ $vehicleData['vehicle']->model ?? '' }}
+                                        </td>
+                                        <td class="px-4 py-2">{{ number_format($vehicleData['distance'], 0) }}</td>
+                                        <td class="px-4 py-2">{{ number_format($vehicleData['fuel_liters'], 1) }}</td>
+                                        <td class="px-4 py-2">{{ number_format($vehicleData['fuel_cost'], 0) }}</td>
+                                        <td class="px-4 py-2">
+                                            <span class="px-2 py-1 rounded-full text-xs font-medium
+                                                @if($vehicleData['consumption_per_100km'] <= 8) bg-green-100 text-green-800
+                                                @elseif($vehicleData['consumption_per_100km'] <= 10) bg-yellow-100 text-yellow-800
+                                                @else bg-red-100 text-red-800
+                                                @endif">
+                                                {{ number_format($vehicleData['consumption_per_100km'], 1) }} L/100km
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            @if($vehicleData['consumption_per_100km'] <= 8)
+                                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                                    <x-heroicon-s-check-circle class="w-3 h-3 mr-1" />
+                                                    Excellente
+                                                </span>
+                                            @elseif($vehicleData['consumption_per_100km'] <= 10)
+                                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                                    <x-heroicon-s-exclamation-circle class="w-3 h-3 mr-1" />
+                                                    Correcte
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                                    <x-heroicon-s-x-circle class="w-3 h-3 mr-1" />
+                                                    À améliorer
+                                                </span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination Controls -->
+                    @if($this->getTotalPages() > 1 || $totalVehicles > 10)
+                        <div class="flex items-center justify-between px-4 py-3 bg-white border-t border-gray-200 sm:px-6">
+                            <div class="flex items-center justify-between w-full">
+                                <div class="flex items-center space-x-4">
+                                    <p class="text-sm text-gray-700">
+                                        Affichage de
+                                        <span class="font-medium">{{ $this->getStartRecord() }}</span>
+                                        à
+                                        <span class="font-medium">{{ $this->getEndRecord() }}</span>
+                                        sur
+                                        <span class="font-medium">{{ $totalVehicles }}</span>
+                                        véhicules
+                                    </p>
+                                    
+                                    <!-- Per Page Selector -->
+                                    <div class="flex items-center space-x-2">
+                                        <label for="perPage" class="text-sm text-gray-700">Afficher:</label>
+                                        <select 
+                                            wire:change="changePerPage($event.target.value)" 
+                                            class="border border-gray-300 rounded-md px-2 py-1 text-sm"
+                                            id="perPage">
+                                            <option value="10" @if($perPage == 10) selected @endif>10</option>
+                                            <option value="25" @if($perPage == 25) selected @endif>25</option>
+                                            <option value="50" @if($perPage == 50) selected @endif>50</option>
+                                            <option value="100" @if($perPage == 100) selected @endif>100</option>
+                                        </select>
+                                        <span class="text-sm text-gray-700">par page</span>
+                                    </div>
+                                </div>
+                                
+                                @if($this->getTotalPages() > 1)
+                                    <div>
+                                        <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                                            <!-- Previous Button -->
+                                            <button 
+                                                wire:click="previousPage" 
+                                                @if($currentPage <= 1) disabled @endif
+                                                class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                                                <span class="sr-only">Précédent</span>
+                                                <x-heroicon-s-chevron-left class="h-5 w-5" />
+                                            </button>
+
+                                            <!-- Page Numbers -->
+                                            @for($i = 1; $i <= $this->getTotalPages(); $i++)
+                                                @if($i == $currentPage)
+                                                    <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-blue-50 text-sm font-medium text-blue-600">
+                                                        {{ $i }}
+                                                    </span>
+                                                @elseif($i == 1 || $i == $this->getTotalPages() || ($i >= $currentPage - 2 && $i <= $currentPage + 2))
+                                                    <button 
+                                                        wire:click="goToPage({{ $i }})"
+                                                        class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50">
+                                                        {{ $i }}
+                                                    </button>
+                                                @elseif($i == $currentPage - 3 || $i == $currentPage + 3)
+                                                    <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">
+                                                        ...
+                                                    </span>
+                                                @endif
+                                            @endfor
+
+                                            <!-- Next Button -->
+                                            <button 
+                                                wire:click="nextPage" 
+                                                @if($currentPage >= $this->getTotalPages()) disabled @endif
+                                                class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                                                <span class="sr-only">Suivant</span>
+                                                <x-heroicon-s-chevron-right class="h-5 w-5" />
+                                            </button>
+                                        </nav>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </x-filament::section>
 

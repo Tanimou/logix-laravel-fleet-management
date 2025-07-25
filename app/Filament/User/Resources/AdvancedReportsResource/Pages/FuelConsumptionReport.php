@@ -23,6 +23,9 @@ class FuelConsumptionReport extends Page implements HasForms
 
     public ?array $data = [];
     public ?array $reportData = null;
+    public int $currentPage = 1;
+    public int $perPage = 10;
+    public int $totalVehicles = 0;
 
     public function mount(): void
     {
@@ -109,10 +112,66 @@ class FuelConsumptionReport extends Page implements HasForms
             $vehicleId
         );
         
+        // Set up pagination
+        $this->totalVehicles = count($this->reportData['vehicles']);
+        $this->currentPage = 1; // Reset to first page when generating new report
+        
         Notification::make()
             ->title('Rapport de consommation de carburant généré avec succès !')
             ->success()
             ->send();
+    }
+
+    public function nextPage(): void
+    {
+        if ($this->currentPage < $this->getTotalPages()) {
+            $this->currentPage++;
+        }
+    }
+
+    public function previousPage(): void
+    {
+        if ($this->currentPage > 1) {
+            $this->currentPage--;
+        }
+    }
+
+    public function goToPage(int $page): void
+    {
+        if ($page >= 1 && $page <= $this->getTotalPages()) {
+            $this->currentPage = $page;
+        }
+    }
+
+    public function getTotalPages(): int
+    {
+        return ceil($this->totalVehicles / $this->perPage);
+    }
+
+    public function getPaginatedVehicles(): array
+    {
+        if (!$this->reportData || !isset($this->reportData['vehicles'])) {
+            return [];
+        }
+
+        $offset = ($this->currentPage - 1) * $this->perPage;
+        return array_slice($this->reportData['vehicles'], $offset, $this->perPage);
+    }
+
+    public function getStartRecord(): int
+    {
+        return ($this->currentPage - 1) * $this->perPage + 1;
+    }
+
+    public function getEndRecord(): int
+    {
+        return min($this->currentPage * $this->perPage, $this->totalVehicles);
+    }
+
+    public function changePerPage(int $perPage): void
+    {
+        $this->perPage = $perPage;
+        $this->currentPage = 1; // Reset to first page when changing per page
     }
 
     public function getTitle(): string
