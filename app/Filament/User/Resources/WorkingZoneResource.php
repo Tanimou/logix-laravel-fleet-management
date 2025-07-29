@@ -7,6 +7,7 @@ use App\Models\WorkingZone;
 use App\Models\Vehicle;
 use App\Models\Zone;
 use Cheesegrits\FilamentGoogleMaps\Columns\MapColumn;
+use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -56,6 +57,17 @@ class WorkingZoneResource extends Resource
                                         return $rule->where('type', 'working')
                                             ->where('company_account_id', Auth::user()->company_account_id);
                                     }),
+
+                                TextInput::make('speed_limit_kmh')
+                                    ->label('Limite de vitesse (Km/h)')
+                                    ->numeric()
+                                    ->required()
+                                    ->minValue(5)
+                                    ->maxValue(200)
+                                    ->default(50)
+                                    ->suffix('km/h')
+                                    ->helperText('Définissez la vitesse maximale autorisée dans cette zone')
+                                    ->placeholder('50'),
 
                                 Geocomplete::make('address')
                                     ->label('Adresse')
@@ -130,21 +142,80 @@ class WorkingZoneResource extends Resource
                 Section::make('Véhicules Assignés')
                     ->description('Sélectionnez les véhicules autorisés dans cette zone de travail')
                     ->schema([
-                        CheckboxList::make('vehicle_ids')
+                        Forms\Components\Select::make('vehicle_ids')
                             ->label('Véhicules de la Flotte')
+                            ->multiple()
+                            ->searchable()
+                            ->preload(false) // Don't preload to avoid long initial load
                             ->options(function () {
-                                return Vehicle::where('company_account_id', Auth::user()->company_account_id)
-                                    ->pluck('plate_number', 'id')
+                                // Only show first 50 vehicles initially to improve performance
+                                $vehicles = Vehicle::with(['vehicleBrand', 'vehicleModel'])
+                                    ->where('company_account_id', Auth::user()->company_account_id)
+                                    ->where('vehicle_category', Auth::user()->companyAccount->company->vehicle_category)
+                                    ->orderBy('plate_number')
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(function ($vehicle) {
+                                        $label = $vehicle->plate_number ?: $vehicle->temporary_plate_number ?: 'N/A';
+                                        if ($vehicle->vehicleBrand && $vehicle->vehicleModel) {
+                                            $label .= ' - ' . $vehicle->vehicleBrand->name . ' ' . $vehicle->vehicleModel->name;
+                                        }
+                                        return [$vehicle->id => $label];
+                                    });
+                                                               
+                                return $vehicles;
+                            })
+                            ->getSearchResultsUsing(function (string $search): array {
+                                return Vehicle::with(['vehicleBrand', 'vehicleModel'])
+                                    ->where('company_account_id', Auth::user()->company_account_id)
+                                    ->where('vehicle_category', Auth::user()->companyAccount->company->vehicle_category)
+                                    ->where(function ($query) use ($search) {
+                                        $query->where('plate_number', 'like', "%{$search}%")
+                                              ->orWhere('temporary_plate_number', 'like', "%{$search}%")
+                                              ->orWhereHas('vehicleBrand', function ($q) use ($search) {
+                                                  $q->where('name', 'like', "%{$search}%");
+                                              })
+                                              ->orWhereHas('vehicleModel', function ($q) use ($search) {
+                                                  $q->where('name', 'like', "%{$search}%");
+                                              });
+                                    })
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(function ($vehicle) {
+                                        $label = $vehicle->plate_number ?: $vehicle->temporary_plate_number ?: 'N/A';
+                                        if ($vehicle->vehicleBrand && $vehicle->vehicleModel) {
+                                            $label .= ' - ' . $vehicle->vehicleBrand->name . ' ' . $vehicle->vehicleModel->name;
+                                        }
+                                        return [$vehicle->id => $label];
+                                    })
                                     ->toArray();
                             })
-                            ->searchable()
-                            ->bulkToggleable()
+                            ->getOptionLabelsUsing(function (array $values): array {
+                                return Vehicle::with(['vehicleBrand', 'vehicleModel'])
+                                    ->whereIn('id', $values)
+                                    ->get()
+                                    ->mapWithKeys(function ($vehicle) {
+                                        $label = $vehicle->plate_number ?: $vehicle->temporary_plate_number ?: 'N/A';
+                                        if ($vehicle->vehicleBrand && $vehicle->vehicleModel) {
+                                            $label .= ' - ' . $vehicle->vehicleBrand->name . ' ' . $vehicle->vehicleModel->name;
+                                        }
+                                        return [$vehicle->id => $label];
+                                    })
+                                    ->toArray();
+                            })
                             ->required()
                             ->validationMessages([
                                 'required' => 'Veuillez sélectionner au moins un véhicule.',
                             ])
-                            ->columns(2)
-                            ->columnSpanFull(),
+                            ->helperText('🔍 Tapez pour rechercher par plaque, marque ou modèle. Limite: 50 résultats par recherche.')
+                            ->columnSpanFull()
+                            ->native(false)
+                            ->maxItems(null) // Allow unlimited selections
+                            ->selectablePlaceholder(false)
+                            ->optionsLimit(50) // Limit dropdown to 50 items for better performance
+                            ->searchPrompt('Tapez au moins 2 caractères pour rechercher...')
+                            ->noSearchResultsMessage('Aucun véhicule trouvé pour cette recherche.')
+                            ->loadingMessage('Recherche en cours...'),
                     ])
                     ->columnSpan(2),
 
@@ -176,6 +247,14 @@ class WorkingZoneResource extends Resource
                     ->suffix(' m')
                     ->numeric(),
 
+                Tables\Columns\TextColumn::make('speed_limit_kmh')
+                    ->label('Limite vitesse')
+                    ->suffix(' km/h')
+                    ->numeric()
+                    ->sortable()
+                    ->badge()
+                    ->color(fn ($state) => $state > 60 ? 'warning' : 'success'),
+
                 Tables\Columns\TextColumn::make('vehicles_count')
                     ->label('Véhicules')
                     ->getStateUsing(function ($record) {
@@ -188,18 +267,18 @@ class WorkingZoneResource extends Resource
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                MapColumn::make('location')
-                    ->extraAttributes([
-                    'class' => 'my-funky-class'
-                    ]) // Optionally set any additional attributes, merged into the wrapper div around the image tag
-                    ->extraImgAttributes(
-                        fn ($record): array => ['title' => $record->latitude . ',' . $record->longitude]
-                    ) // Optionally set any additional attributes you want on the img tag
-                    ->height('80') // API setting for map height in PX
-                    ->width('150') // API setting got map width in PX
-                    ->type('hybrid') // API setting for map type (hybrid, satellite, roadmap, tarrain)
-                    ->zoom(15) // API setting for zoom (1 through 20)
-                    ->ttl(60 * 60 * 24 * 30), // number of seconds to cache image before refetching from API
+                // MapColumn::make('location')
+                //     ->extraAttributes([
+                //     'class' => 'my-funky-class'
+                //     ]) // Optionally set any additional attributes, merged into the wrapper div around the image tag
+                //     ->extraImgAttributes(
+                //         fn ($record): array => ['title' => $record->latitude . ',' . $record->longitude]
+                //     ) // Optionally set any additional attributes you want on the img tag
+                //     ->height('80') // API setting for map height in PX
+                //     ->width('150') // API setting got map width in PX
+                //     ->type('hybrid') // API setting for map type (hybrid, satellite, roadmap, tarrain)
+                //     ->zoom(15) // API setting for zoom (1 through 20)
+                //     ->ttl(60 * 60 * 24 * 30), // number of seconds to cache image before refetching from API
 
             ])
             ->filters([

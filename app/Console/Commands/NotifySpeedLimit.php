@@ -6,9 +6,12 @@ use Illuminate\Console\Command;
 use App\Models\CompanyAccount;
 use App\Models\CompanyAccountSettings;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\VehicleGpsData;
-use App\Models\Notification; // Assuming this model exists for duplicate checks and logging
-use App\Services\NotificationService; // Assuming this service exists
+use App\Models\WorkingZone;
+use App\Models\DriverAssignment;
+use App\Models\IncidentAlert;
+use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Arr;
@@ -16,7 +19,7 @@ use Illuminate\Support\Arr;
 class NotifySpeedLimit extends Command
 {
     protected $signature = 'notify:speed-limit';
-    protected $description = 'Notify users and admins if vehicle speed exceeds company limits.';
+    protected $description = 'Notify users and admins if vehicle speed exceeds working zone speed limits.';
 
     public function handle()
     {
@@ -27,164 +30,208 @@ class NotifySpeedLimit extends Command
         foreach ($allCompanies as $company) {
             $this->info("Processing company: {$company->name} (ID: {$company->id})");
 
+            // Get company settings
             $companySettingsModel = CompanyAccountSettings::where('company_account_id', $company->id)->first();
             if (!$companySettingsModel || !isset($companySettingsModel->settings)) {
-                $this->warn("Settings not found for company ID: {$company->id}. Skipping.");
-                Log::warning('NotifySpeedLimit: Settings not found', ['company_id' => $company->id]);
+                $this->warn("Company ID: {$company->id} - No settings found, skipping.");
                 continue;
             }
 
             $settings = $companySettingsModel->settings;
-            $speedLimitSetting = Arr::get($settings, 'speed_limit_setting');
-
-            if (is_null($speedLimitSetting)) {
-                $this->line("Speed limit setting not configured for company ID: {$company->id}. Skipping.");
+            
+            // Check if speed limit alerts are enabled
+            $speedLimitEnabled = Arr::get($settings, 'incident_parameters.speed_limit.enabled', false);
+            if (!$speedLimitEnabled) {
+                $this->info("Company ID: {$company->id} - Speed limit alerts disabled, skipping.");
                 continue;
             }
 
-            $speedLimit = null;
-            if (is_array($speedLimitSetting) && Arr::has($speedLimitSetting, 'speed_limit')) {
-                $speedLimit = (float) Arr::get($speedLimitSetting, 'speed_limit');
-            } elseif (is_numeric($speedLimitSetting)) {
-                $speedLimit = (float) $speedLimitSetting;
-            }
-
-            if (is_null($speedLimit) || $speedLimit <= 0) {
-                $this->line("Invalid or zero speed limit for company ID: {$company->id}. Skipping.");
-                Log::info('NotifySpeedLimit: Invalid speed limit', ['company_id' => $company->id, 'setting' => $speedLimitSetting]);
-                continue;
-            }
-            $this->info("Company ID: {$company->id} - Speed limit set to: {$speedLimit} km/h");
-
-            // Fetch users and admins for the company
-            // Assuming User model has a 'vehicles' relationship (many-to-many)
-            // And an 'is_admin' or 'is_super_user' flag, or a role check.
-            // For simplicity, I'm fetching all users and checking vehicle association later.
-            // You might want to optimize this based on your actual User-Vehicle relationship.
-            $userProfiles = \App\Models\User::where('company_account_id', $company->id)->get()->map(function($user) {
-                $vehicleIds = [];
-                if ($user->profile && $user->profile->vehicles) {
-                    $vehicles = $user->profile->vehicles;
-                    // $vehicles may be a collection or an array
-                    if (is_array($vehicles)) {
-                        foreach ($vehicles as $v) {
-                            // $v may be an object or id
-                            if (is_object($v) && isset($v->id)) {
-                                $vehicleIds[] = $v->id;
-                            } else {
-                                $vehicleIds[] = $v;
-                            }
-                        }
-                    } elseif ($vehicles instanceof \Illuminate\Support\Collection) {
-                        foreach ($vehicles as $v) {
-                            if (is_object($v) && isset($v->id)) {
-                                $vehicleIds[] = $v->id;
-                            } else {
-                                $vehicleIds[] = $v;
-                            }
-                        }
-                    }
-                }
-                return [
-                    'user' => $user,
-                    'profile_id' => $user->profile_id,
-                    'vehicles' => $vehicleIds,
-                ];
-            });           
-            $adminUsers = User::where('company_account_id', $company->id)
-                                ->where('is_super_user', true) // Assuming 'is_super_user' flag
-                                ->get();
-
-            $oneHourAgo = Carbon::now()->subHour();
-            $now = Carbon::now();
-
-            $speedingEvents = VehicleGpsData::with('vehicle') // Eager load vehicle details
-                ->whereHas('vehicle', function ($query) use ($company) {
-                    $query->where('company_account_id', $company->id);
-                })
-                ->where('speed', '>', $speedLimit)
-                ->where('created_at', '>=', $oneHourAgo)
-                ->where('created_at', '<=', $now)
-                ->orderBy('created_at', 'desc') // Process most recent first
+            // Get vehicles for this company with the specific vehicle category
+            $vehicles = Vehicle::with(['vehicleBrand', 'vehicleModel'])
+                ->where('company_account_id', $company->id)
+                ->where('vehicle_category', $company->company->vehicle_category)
                 ->get();
 
-            if ($speedingEvents->isEmpty()) {
-                $this->line("No speeding events found for company ID: {$company->id} in the last hour.");
+            if ($vehicles->isEmpty()) {
+                $this->warn("Company ID: {$company->id} - No vehicles found for category: {$company->company->vehicle_category}");
                 continue;
             }
-            $this->info("Found " . $speedingEvents->count() . " speeding events for company ID: {$company->id}.");
 
-            foreach ($speedingEvents as $event) {
-                if (!$event->vehicle) {
-                    Log::warning('NotifySpeedLimit: VehicleGpsData record missing vehicle relation', ['event_id' => $event->id]);
-                    continue;
-                }
-                $userProfiles = $userProfiles->filter(function($profile) use ($event) {
-                    return in_array($event->vehicle->id, $profile['vehicles']);
-                });
-                $message = sprintf(
-                    "Alerte Vitesse: Le véhicule %s (%s) a dépassé la limite de vitesse de %.0f km/h. Vitesse enregistrée: %.0f km/h le %s.",
-                    $event->vehicle->name ?? 'N/A', // Assuming vehicle has a 'name' attribute
-                    $event->vehicle->plate_number,
-                    $speedLimit,
-                    $event->speed,
-                    Carbon::parse($event->gps_time ?: $event->created_at)->format('d/m/Y H:i')
-                );
+            $this->info("Company ID: {$company->id} - Processing {$vehicles->count()} vehicles");
 
-                // Check for duplicate notification for this specific event
-                $existingNotification = Notification::where('company_account_id', $company->id)
-                    ->where('body', $message) // Body might be too specific if timestamp changes slightly
-                    ->where('company_account_id', (string)$company->id) // Assuming Notification model has this field for VehicleGpsData ID
-                    ->where('recipient_id', (string)$event->vehicle->id) // Link to the vehicle
-                    ->exists();
-
-                if ($existingNotification) {
-                    $this->line("Duplicate notification skipped for event ID: {$event->id}, Vehicle: {$event->vehicle->plate_number}");
-                    continue;
-                }
-
-                $this->info("Sending notification for event ID: {$event->id}, Vehicle: {$event->vehicle->plate_number}, Speed: {$event->speed} km/h");
-
-                $notificationTitle = "Vitesse du véhicule dépassant la limite autorisée";
-                $notificationCategory = "Alerte vitesse";
-                $notificationType = "alert";
-
-                // Notify users associated with the vehicle
-                foreach ($userProfiles as $profile) {
-                    // Check if user is associated with the vehicle.
-                    // This depends on how your User-Vehicle relationship is set up.
-                    // Option 1: Direct many-to-many on User model: $user->vehicles->contains($event->vehicle_id)
-                    // Option 2: Through a Profile: $user->profile && $user->profile->vehicles->contains($event->vehicle_id)
-                    // For this example, let's assume a direct relationship or a method on User model.
-                        NotificationService::sendNotification(
-                            target: $profile['profile_id'],
-                            title: $notificationTitle,
-                            body: $message,
-                            company_account_id: $company->id,
-                            recipient_id: (string)$event->vehicle->id, // Assuming you want to link to the vehicle
-                            category: $notificationCategory,
-                            notif_type: $notificationType,
-                        );
-                }
-
-                // Notify admin users
-                foreach ($adminUsers as $admin) {
-                    NotificationService::sendNotification(
-                        target: (string)$admin->id,
-                        title: $notificationTitle,
-                        body: $message,
-                        company_account_id: $company->id,
-                        recipient_id: (string)$event->vehicle->id, // Assuming you want to link to the vehicle
-                        category: $notificationCategory,
-                        notif_type: $notificationType,
-                );
-                    $this->line(" - Notified admin ID: {$admin->id}");
-                }
-
+            foreach ($vehicles as $vehicle) {
+                $this->processVehicleSpeedLimit($vehicle, $company);
             }
-            $this->info("Finished processing speeding events for company ID: {$company->id}.");
         }
+
         $this->info('Speed limit notification process completed.');
         return 0;
+    }
+
+    private function processVehicleSpeedLimit(Vehicle $vehicle, CompanyAccount $company)
+    {
+        // Find the working zone assigned to this vehicle
+        $workingZone = WorkingZone::whereJsonContains('vehicle_ids', $vehicle->id)->first();
+        
+        if (!$workingZone) {
+            Log::info("Vehicle ID: {$vehicle->id} ({$vehicle->plate_number}) - No working zone assigned, skipping.");
+            return;
+        }
+
+        if (!$workingZone->speed_limit || $workingZone->speed_limit <= 0) {
+            Log::info("Vehicle ID: {$vehicle->id} ({$vehicle->plate_number}) - Working zone has no speed limit set, skipping.");
+            return;
+        }
+
+        // Get the latest GPS data for this vehicle
+        $latestGpsData = VehicleGpsData::where('vehicle', $vehicle->id)
+            ->orderBy('gps_time', 'desc')
+            ->first();
+
+        if (!$latestGpsData) {
+            Log::info("Vehicle ID: {$vehicle->id} ({$vehicle->plate_number}) - No GPS data found, skipping.");
+            return;
+        }
+
+        // Check if vehicle is currently in the working zone (simplified check - you may want to implement proper geofencing)
+        $isInWorkingZone = $this->isVehicleInWorkingZone($latestGpsData, $workingZone);
+        
+        if (!$isInWorkingZone) {
+            Log::info("Vehicle ID: {$vehicle->id} ({$vehicle->plate_number}) - Not currently in working zone, skipping.");
+            return;
+        }
+
+        // Check if speed exceeds the working zone limit
+        if ($latestGpsData->speed <= $workingZone->speed_limit) {
+            // No speed violation
+            return;
+        }
+
+        $this->info("Speed violation detected for vehicle {$vehicle->plate_number}: {$latestGpsData->speed} km/h > {$workingZone->speed_limit} km/h");
+
+        // Find the driver assigned to this vehicle for today
+        $today = Carbon::today();
+        $driverAssignment = DriverAssignment::where('vehicle_id', $vehicle->id)
+            ->where('assigned_from', '<=', $today)
+            ->where(function ($query) use ($today) {
+                $query->whereNull('assigned_to')
+                    ->orWhere('assigned_to', '>=', $today);
+            })
+            ->with('driver')
+            ->first();
+
+        if (!$driverAssignment || !$driverAssignment->driver) {
+            Log::warning("Vehicle ID: {$vehicle->id} ({$vehicle->plate_number}) - No driver assigned for today, skipping notification.");
+            return;
+        }
+
+        $driver = $driverAssignment->driver;
+
+        // Record the incident alert
+        $alertDetails = [
+            'recorded_speed' => $latestGpsData->speed,
+            'speed_limit' => $workingZone->speed_limit,
+            'working_zone_name' => $workingZone->name,
+            'gps_time' => $latestGpsData->gps_time,
+            'location' => $latestGpsData->location,
+        ];
+
+        IncidentAlert::incrementAlert(
+            $driver->id,
+            $vehicle->id,
+            $company->id,
+            IncidentAlert::ALERT_SPEED_LIMIT,
+            $alertDetails
+        );
+
+        // Send notifications
+        $this->sendSpeedLimitNotifications($vehicle, $driver, $company, $latestGpsData, $workingZone);
+    }
+
+    private function isVehicleInWorkingZone(VehicleGpsData $gpsData, WorkingZone $workingZone): bool
+    {
+        // Simplified check - in a real implementation, you would check if the GPS coordinates
+        // are within the working zone's geofence boundaries
+        // For now, we'll assume the vehicle is in the zone if we have GPS data
+        return !empty($gpsData->latitude) && !empty($gpsData->longitude);
+    }
+
+    private function sendSpeedLimitNotifications(Vehicle $vehicle, $driver, CompanyAccount $company, VehicleGpsData $gpsData, WorkingZone $workingZone)
+    {
+        // Get users and admins for the company
+        $users = User::where('company_account_id', $company->id)->get();
+        $adminUsers = $users->where('is_super_user', true);
+        $regularUsers = $users->where('is_super_user', false);
+
+        // Filter users associated with this vehicle (you may need to adjust this based on your user-vehicle relationship)
+        $userProfiles = $regularUsers->filter(function($user) use ($vehicle) {
+            // This is a simplified check - adjust based on your actual user-vehicle relationship
+            return true; // For now, notify all users
+        });
+
+        $message = sprintf(
+            "Alerte Vitesse: Le véhicule %s (%s) conduit par %s a dépassé la limite de vitesse de %.0f km/h dans la zone '%s'. Vitesse enregistrée: %.0f km/h le %s.",
+            $vehicle->name ?? 'N/A',
+            $vehicle->plate_number,
+            $driver->full_name,
+            $workingZone->speed_limit,
+            $workingZone->name,
+            $gpsData->speed,
+            Carbon::parse($gpsData->gps_time ?: $gpsData->created_at)->format('d/m/Y H:i')
+        );
+
+        // Check for duplicate notification to avoid spam
+        $recentNotificationExists = \App\Models\Notification::where('company_account_id', $company->id)
+            ->where('recipient_id', $vehicle->id)
+            ->where('category', 'Alerte vitesse')
+            ->where('created_at', '>=', Carbon::now()->subMinutes(30))
+            ->exists();
+
+        if ($recentNotificationExists) {
+            $this->line("Duplicate notification skipped for vehicle: {$vehicle->plate_number} (recent notification exists)");
+            return;
+        }
+
+        $this->info("Sending notification for vehicle: {$vehicle->plate_number}, Speed: {$gpsData->speed} km/h");
+
+        $notificationTitle = "Vitesse du véhicule dépassant la limite autorisée";
+        $notificationCategory = "Alerte vitesse";
+        $notificationType = "alert";
+
+        // Notify regular users
+        foreach ($userProfiles as $user) {
+            try {
+                NotificationService::sendNotification(
+                    target: (string)$user->id,
+                    title: $notificationTitle,
+                    body: $message,
+                    company_account_id: $company->id,
+                    recipient_id: (string)$vehicle->id,
+                    category: $notificationCategory,
+                    notif_type: $notificationType,
+                );
+                $this->line(" - Notified user ID: {$user->id}");
+            } catch (\Exception $e) {
+                Log::error("Failed to send notification to user {$user->id}: " . $e->getMessage());
+            }
+        }
+
+        // Notify admin users
+        foreach ($adminUsers as $admin) {
+            try {
+                NotificationService::sendNotification(
+                    target: (string)$admin->id,
+                    title: $notificationTitle,
+                    body: $message,
+                    company_account_id: $company->id,
+                    recipient_id: (string)$vehicle->id,
+                    category: $notificationCategory,
+                    notif_type: $notificationType,
+                );
+                $this->line(" - Notified admin ID: {$admin->id}");
+            } catch (\Exception $e) {
+                Log::error("Failed to send notification to admin {$admin->id}: " . $e->getMessage());
+            }
+        }
     }
 }

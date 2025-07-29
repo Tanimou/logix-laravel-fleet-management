@@ -131,21 +131,80 @@ class ParkingZoneResource extends Resource
                 Section::make('Véhicules Assignés')
                     ->description('Sélectionnez les véhicules autorisés dans cette zone')
                     ->schema([
-                        CheckboxList::make('vehicle_ids')
+                        Forms\Components\Select::make('vehicle_ids')
                             ->label('Véhicules de la Flotte')
+                            ->multiple()
+                            ->searchable()
+                            ->preload(false) // Don't preload to avoid long initial load
                             ->options(function () {
-                                return Vehicle::where('company_account_id', Auth::user()->company_account_id)
-                                    ->pluck('plate_number', 'id')
+                                // Only show first 50 vehicles initially to improve performance
+                                $vehicles = Vehicle::with(['vehicleBrand', 'vehicleModel'])
+                                    ->where('company_account_id', Auth::user()->company_account_id)
+                                    ->where('vehicle_category', Auth::user()->companyAccount->company->vehicle_category)
+                                    ->orderBy('plate_number')
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(function ($vehicle) {
+                                        $label = $vehicle->plate_number ?: $vehicle->temporary_plate_number ?: 'N/A';
+                                        if ($vehicle->vehicleBrand && $vehicle->vehicleModel) {
+                                            $label .= ' - ' . $vehicle->vehicleBrand->name . ' ' . $vehicle->vehicleModel->name;
+                                        }
+                                        return [$vehicle->id => $label];
+                                    });
+                                                               
+                                return $vehicles;
+                            })
+                            ->getSearchResultsUsing(function (string $search): array {
+                                return Vehicle::with(['vehicleBrand', 'vehicleModel'])
+                                    ->where('company_account_id', Auth::user()->company_account_id)
+                                    ->where('vehicle_category', Auth::user()->companyAccount->company->vehicle_category)
+                                    ->where(function ($query) use ($search) {
+                                        $query->where('plate_number', 'like', "%{$search}%")
+                                              ->orWhere('temporary_plate_number', 'like', "%{$search}%")
+                                              ->orWhereHas('vehicleBrand', function ($q) use ($search) {
+                                                  $q->where('name', 'like', "%{$search}%");
+                                              })
+                                              ->orWhereHas('vehicleModel', function ($q) use ($search) {
+                                                  $q->where('name', 'like', "%{$search}%");
+                                              });
+                                    })
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(function ($vehicle) {
+                                        $label = $vehicle->plate_number ?: $vehicle->temporary_plate_number ?: 'N/A';
+                                        if ($vehicle->vehicleBrand && $vehicle->vehicleModel) {
+                                            $label .= ' - ' . $vehicle->vehicleBrand->name . ' ' . $vehicle->vehicleModel->name;
+                                        }
+                                        return [$vehicle->id => $label];
+                                    })
                                     ->toArray();
                             })
-                            ->searchable()
-                            ->bulkToggleable()
+                            ->getOptionLabelsUsing(function (array $values): array {
+                                return Vehicle::with(['vehicleBrand', 'vehicleModel'])
+                                    ->whereIn('id', $values)
+                                    ->get()
+                                    ->mapWithKeys(function ($vehicle) {
+                                        $label = $vehicle->plate_number ?: $vehicle->temporary_plate_number ?: 'N/A';
+                                        if ($vehicle->vehicleBrand && $vehicle->vehicleModel) {
+                                            $label .= ' - ' . $vehicle->vehicleBrand->name . ' ' . $vehicle->vehicleModel->name;
+                                        }
+                                        return [$vehicle->id => $label];
+                                    })
+                                    ->toArray();
+                            })
                             ->required()
                             ->validationMessages([
                                 'required' => 'Veuillez sélectionner au moins un véhicule.',
                             ])
-                            ->columns(2)
-                            ->columnSpanFull(),
+                            ->helperText('🔍 Tapez pour rechercher par plaque, marque ou modèle. Limite: 50 résultats par recherche.')
+                            ->columnSpanFull()
+                            ->native(false)
+                            ->maxItems(null) // Allow unlimited selections
+                            ->selectablePlaceholder(false)
+                            ->optionsLimit(50) // Limit dropdown to 50 items for better performance
+                            ->searchPrompt('Tapez au moins 2 caractères pour rechercher...')
+                            ->noSearchResultsMessage('Aucun véhicule trouvé pour cette recherche.')
+                            ->loadingMessage('Recherche en cours...'),
                     ])
                     ->columnSpan(2),
 

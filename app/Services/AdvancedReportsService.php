@@ -6,6 +6,7 @@ use App\Models\Vehicle;
 use App\Models\LeasingContract;
 use App\Models\TripData;
 use App\Models\VehicleMaintenance;
+use App\Models\CompanyAccountSettings;
 use App\Models\VehicleGpsData;
 use App\Models\ClaimNotice;
 use App\Models\VehicleOwner;
@@ -625,13 +626,38 @@ class AdvancedReportsService
             }
         };
 
-        // Calculate incidents count with optimized query
-        $incidentsCount = ClaimNotice::where('driver_id', $driverId)
+        // Calculate incidents count with optimized query (including claim notices)
+        $claimNoticesCount = ClaimNotice::where('driver_id', $driverId)
             ->whereBetween('claim_date', [$startDate, $endDate])
             ->when($companyAccountId || $vehicleCategory, function ($query) use ($vehicleQuery) {
                 $query->whereHas('vehicle', $vehicleQuery);
             })
             ->count();
+
+        // Calculate incident alerts count for speed limit violations
+        $alertsCount = 0;
+        if (class_exists('App\Models\IncidentAlert')) {
+            // Get company settings to determine tolerance count
+            $toleranceCount = 3; // Default tolerance
+            if ($companyAccountId) {
+                $companySettings = CompanyAccountSettings::where('company_account_id', $companyAccountId)->first();
+                if ($companySettings && isset($companySettings->settings['incident_parameters']['speed_limit']['tolerance_count'])) {
+                    $toleranceCount = (int) $companySettings->settings['incident_parameters']['speed_limit']['tolerance_count'];
+                }
+            }
+
+            // Get total speed limit alerts for the driver in the period
+            $totalSpeedAlerts = \App\Models\IncidentAlert::where('driver_id', $driverId)
+                ->where('alert_category', \App\Models\IncidentAlert::ALERT_SPEED_LIMIT)
+                ->whereBetween('alert_date', [$startDate, $endDate])
+                ->sum('alert_count');
+
+            // Calculate excess alerts (only count alerts above tolerance)
+            $alertsCount = max(0, $totalSpeedAlerts - $toleranceCount);
+        }
+
+        // Total incidents count = claim notices + excess incident alerts
+        $incidentsCount = $claimNoticesCount + $alertsCount;
 
         // Calculate revenue with optimized query
         $totalRevenue = DriverPayment::where('driver_id', $driverId)
@@ -742,25 +768,46 @@ class AdvancedReportsService
 
     private function getManagerPerspectiveProfitability(Vehicle $vehicle, Carbon $startDate, Carbon $endDate): array
     {
-        $revenue = DriverPayment::where('vehicle_id', $vehicle->id)
-            ->whereBetween('payment_date', [$startDate, $endDate])
-            ->sum('pay_amount') ?? 0;
         
-        // Calcul des charges
+        
+        // Get company contract type to determine cost calculation
+        $companyAccount = $vehicle->companyAccount ?? null;
+        $contractType = $companyAccount && $companyAccount->company 
+            ? $companyAccount->company->contract_type 
+            : null;
+        
+        
+            // Calcul des charges
         $maintenanceCost = VehicleMaintenance::where('vehicle_id', $vehicle->id)
             ->whereBetween('maintenance_start_date', [$startDate, $endDate])
             ->sum('maintenance_cost') ?? 0;
         
         $fuelCost = $this->calculateFuelCost($vehicle->id, $startDate, $endDate);
-        //si la company a un contrat de leasing et si le vehicle a un contrat de leasing actif
-        if ($vehicle->leasingContract && $vehicle->leasingContract->start_date <= now() && $vehicle->leasingContract->end_date >= now()) {
-        $leasingCost = $this->calculateLeasingCost($vehicle, $startDate, $endDate);
+        
+        // Calculate leasing cost based on contract type
+        $leasingCost = 0;
+        if ($contractType === ContractTypeEnum::LEASING) {
+            // For leasing contracts, include leasing cost if vehicle has an active leasing contract
+            if ($vehicle->leasingContract && $vehicle->leasingContract->start_date <= now() && $vehicle->leasingContract->end_date >= now()) {
+                $leasingCost = $this->calculateLeasingCost($vehicle, $startDate, $endDate);
+            }
+        }
+        // For management contracts, leasing cost remains 0
+        
+        // Calculate total charges based on contract type
+        if ($contractType === ContractTypeEnum::LEASING) {
+            $totalCharges = $maintenanceCost + $fuelCost + $leasingCost;
+            $revenue = RentPayment::where('leasing_contract_id', $vehicle->leasingContract->id)
+            ->whereBetween('paid_at', [$startDate, $endDate])
+            ->sum('amount_paid') ?? 0;
         } else {
-            // Si pas de contrat de leasing, on ne compte pas de coût de leasing
-            $leasingCost = 0;
+            // Management contract or other: only maintenance + fuel
+            $totalCharges = $maintenanceCost + $fuelCost;
+            $revenue = DriverPayment::where('vehicle_id', $vehicle->id)
+            ->whereBetween('payment_date', [$startDate, $endDate])
+            ->sum('pay_amount') ?? 0;
         }
         
-        $totalCharges = $maintenanceCost + $fuelCost + $leasingCost;
         $netResult = $revenue - $totalCharges;
         
         $distance = VehicleGpsData::where('vehicle', $vehicle->id)
@@ -777,6 +824,7 @@ class AdvancedReportsService
             'total_charges' => $totalCharges,
             'net_result' => $netResult,
             'cost_per_km' => $costPerKm,
+            'contract_type' => $contractType,
             'breakdown' => [
                 'maintenance_cost' => $maintenanceCost,
                 'fuel_cost' => $fuelCost,
@@ -787,6 +835,13 @@ class AdvancedReportsService
 
     private function getOwnerPerspectiveProfitability(Vehicle $vehicle, Carbon $startDate, Carbon $endDate): array
     {
+        // Get company contract type for consistency
+        $companyAccount = $vehicle->companyAccount ?? null;
+        $contractType = $companyAccount && $companyAccount->company 
+            ? $companyAccount->company->contract_type 
+            : null;
+            
+        $rentReceived = 0;
         if ($vehicle->leasingContract) {
             $rentReceived = RentPayment::where('leasing_contract_id', $vehicle->leasingContract->id)
                 ->whereBetween('paid_at', [$startDate, $endDate])
@@ -804,7 +859,8 @@ class AdvancedReportsService
             'vehicle' => $vehicle,
             'asset_revenue' => $rentReceived,
             'known_charges' => $knownCharges,
-            'net_profitability' => $netProfitability
+            'net_profitability' => $netProfitability,
+            'contract_type' => $contractType
         ];
     }
 

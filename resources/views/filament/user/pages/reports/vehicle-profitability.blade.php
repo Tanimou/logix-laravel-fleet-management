@@ -82,7 +82,12 @@
                     💰 Répartition des coûts par catégorie
                 </x-slot>
                 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                @php
+                    $isLeasingContract = isset($reportData['contract_type']) && $reportData['contract_type']?->value === 'leasing';
+                    $gridCols = $isLeasingContract ? 'md:grid-cols-3' : 'md:grid-cols-2';
+                @endphp
+                
+                <div class="grid grid-cols-1 {{ $gridCols }} gap-4">
                     <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
                         <h4 class="font-medium text-red-900 mb-2">🔧 Maintenance</h4>
                         <p class="text-2xl font-bold text-red-600">
@@ -109,6 +114,7 @@
                         </div>
                     </div>
                     
+                    @if($isLeasingContract)
                     <div class="p-4 bg-blue-50 border border-blue-200 rounded-lg">
                         <h4 class="font-medium text-blue-900 mb-2">🏢 Leasing</h4>
                         <p class="text-2xl font-bold text-blue-600">
@@ -121,6 +127,7 @@
                             <div class="bg-blue-500 h-2 rounded-full" style="width: {{ $reportData['total_charges'] > 0 ? ($reportData['breakdown']['leasing_cost'] / $reportData['total_charges']) * 100 : 0 }}%"></div>
                         </div>
                     </div>
+                    @endif
                 </div>
                 
                 <!-- Synthèse financière -->

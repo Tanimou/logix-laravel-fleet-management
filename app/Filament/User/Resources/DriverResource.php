@@ -19,9 +19,10 @@ use Illuminate\Support\Facades\Auth;
 use Filament\Notifications\Notification;
 use Cheesegrits\FilamentGoogleMaps\Fields\Geocomplete;
 use Illuminate\Support\Facades\Hash;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+use App\Exports\DriversExport;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DriverResource extends Resource
 {
@@ -214,7 +215,7 @@ class DriverResource extends Resource
             ]);
     }
     
-    protected static function exportDrivers(): StreamedResponse
+    protected static function exportDrivers(): BinaryFileResponse
     {
         // $user = Auth::user();
         // $companyAccountId = $user->company_account_id;
@@ -252,86 +253,9 @@ class DriverResource extends Resource
         //         'Mot de Passe' => $generatedPassword,
         //     ];
         // }
-            set_time_limit(0);        // désactive la limite pour ce téléchargement
-
-    $user             = Auth::user();
-    $companyAccountId = $user->company_account_id;
-
-    $query = Driver::where('company_account_id', $companyAccountId)
-                   ->where('is_active', true);
-
-    if (! $user->is_super_user) {
-        $query->whereIn('id', $user->assigned_drivers ?? []);
-    }
-
-    $driverData = [];
-
-    $query->chunkById(150, function ($drivers) use (&$driverData) {
-        foreach ($drivers as $driver) {
-            $pwd = PasswordGenerator::generate();
-            $driver->password_hash = Hash::make($pwd);   // Hash facade → cost par défaut, besoin unique
-            $formattedPhone        = PhoneNumberService::verifyAndFormatPhoneNumber($driver->phone_number, 'CI');
-            $driver->username      = $formattedPhone ?? $driver->username;
-            $driver->save();
-
-            $driverData[] = [
-                'Nom'          => $driver->full_name,
-                'Login'        => $driver->username,
-                'Mot de Passe' => $pwd,
-            ];
-        }
-    });
         $fileName = 'conducteurs_export_' . date('Y-m-d_H-i-s') . '.xlsx';
         
-        return new StreamedResponse(function () use ($driverData) {
-            // Create new Spreadsheet
-            $spreadsheet = new Spreadsheet();
-            $sheet = $spreadsheet->getActiveSheet();
-            
-            // Set headers
-            $headers = ['Nom', 'Login', 'Mot de Passe'];
-            $sheet->fromArray($headers, null, 'A1');
-            
-            // Style headers
-            $headerStyle = [
-                'font' => [
-                    'bold' => true,
-                    'color' => ['argb' => 'FFFFFF'],
-                ],
-                'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                    'startColor' => ['argb' => '366092'],
-                ],
-                'alignment' => [
-                    'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
-                ],
-            ];
-            $sheet->getStyle('A1:C1')->applyFromArray($headerStyle);
-            
-            // Add data rows
-            if (!empty($driverData)) {
-                $rowIndex = 2;
-                foreach ($driverData as $row) {
-                    $sheet->fromArray(array_values($row), null, 'A' . $rowIndex);
-                    $rowIndex++;
-                }
-            }
-            
-            // Auto-size columns
-            foreach (range('A', 'C') as $column) {
-                $sheet->getColumnDimension($column)->setAutoSize(true);
-            }
-            
-            // Create writer and output
-            $writer = new Xlsx($spreadsheet);
-            $writer->save('php://output');
-        }, 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
-            'Cache-Control' => 'no-cache, no-store, must-revalidate',
-            'Pragma' => 'no-cache',
-            'Expires' => '0',
-        ]);
+        return Excel::download(new DriversExport, $fileName);
     }
     
     public static function getRelations(): array
