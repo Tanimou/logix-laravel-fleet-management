@@ -64,6 +64,11 @@ class IncidentAlert extends BaseModel implements AuditableContract
     const ALERT_MAINTENANCE = 'maintenance';
     const ALERT_FUEL_CONSUMPTION = 'fuel_consumption';
     const ALERT_UNAUTHORIZED_USE = 'unauthorized_use';
+    const ALERT_WORKING_ZONE = 'working_zone';
+    const ALERT_PARKING_ZONE = 'parking_zone';
+    const ALERT_AFTER_HOURS = 'after_hours';
+    const ALERT_LATE_START = 'late_start';
+    const ALERT_ABSENT_DRIVER = 'absent_driver';
 
     /**
      * Get available alert categories
@@ -75,6 +80,11 @@ class IncidentAlert extends BaseModel implements AuditableContract
             self::ALERT_MAINTENANCE => 'Maintenance',
             self::ALERT_FUEL_CONSUMPTION => 'Consommation carburant',
             self::ALERT_UNAUTHORIZED_USE => 'Utilisation non autorisée',
+            self::ALERT_WORKING_ZONE => 'Zone de travail',
+            self::ALERT_PARKING_ZONE => 'Zone de stationnement',
+            self::ALERT_AFTER_HOURS => 'Activité après les heures',
+            self::ALERT_LATE_START => 'Début en retard',
+            self::ALERT_ABSENT_DRIVER => 'Conducteur absent'
         ];
     }
 

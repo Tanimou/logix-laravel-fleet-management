@@ -150,10 +150,72 @@ class NotifySpeedLimit extends Command
 
     private function isVehicleInWorkingZone(VehicleGpsData $gpsData, WorkingZone $workingZone): bool
     {
-        // Simplified check - in a real implementation, you would check if the GPS coordinates
-        // are within the working zone's geofence boundaries
-        // For now, we'll assume the vehicle is in the zone if we have GPS data
-        return !empty($gpsData->latitude) && !empty($gpsData->longitude);
+        // Validate GPS data
+        if (empty($gpsData->latitude) || empty($gpsData->longitude) || 
+            !is_numeric($gpsData->latitude) || !is_numeric($gpsData->longitude)) {
+            Log::debug("Vehicle GPS data missing or invalid coordinates");
+            return false;
+        }
+
+        // Validate working zone data
+        if (empty($workingZone->latitude) || empty($workingZone->longitude) || empty($workingZone->radius) ||
+            !is_numeric($workingZone->latitude) || !is_numeric($workingZone->longitude) || !is_numeric($workingZone->radius)) {
+            Log::debug("Working zone missing or invalid geofence data (lat/lng/radius)");
+            return false;
+        }
+
+        // Validate coordinate ranges
+        if (abs($gpsData->latitude) > 90 || abs($gpsData->longitude) > 180 ||
+            abs($workingZone->latitude) > 90 || abs($workingZone->longitude) > 180) {
+            Log::debug("Invalid GPS coordinates out of valid range");
+            return false;
+        }
+
+        // Calculate distance between vehicle position and zone center using Haversine formula
+        $distance = $this->calculateDistance(
+            (float)$gpsData->latitude,
+            (float)$gpsData->longitude,
+            (float)$workingZone->latitude,
+            (float)$workingZone->longitude
+        );
+
+        // Check if vehicle is within the zone radius (convert radius to meters if needed)
+        $radiusInMeters = (float)$workingZone->radius; // Assuming radius is already in meters
+        $isInZone = $distance <= $radiusInMeters;
+
+        Log::debug("Vehicle ({$gpsData->latitude}, {$gpsData->longitude}) distance from zone center ({$workingZone->latitude}, {$workingZone->longitude}): {$distance}m, Zone radius: {$radiusInMeters}m, In zone: " . ($isInZone ? 'Yes' : 'No'));
+
+        return $isInZone;
+    }
+
+    /**
+     * Calculate distance between two GPS coordinates using Haversine formula
+     * Returns distance in meters
+     */
+    private function calculateDistance(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadius = 6371000; // Earth's radius in meters
+
+        // Convert degrees to radians
+        $lat1Rad = deg2rad($lat1);
+        $lng1Rad = deg2rad($lng1);
+        $lat2Rad = deg2rad($lat2);
+        $lng2Rad = deg2rad($lng2);
+
+        // Calculate differences
+        $deltaLat = $lat2Rad - $lat1Rad;
+        $deltaLng = $lng2Rad - $lng1Rad;
+
+        // Haversine formula
+        $a = sin($deltaLat / 2) * sin($deltaLat / 2) +
+             cos($lat1Rad) * cos($lat2Rad) *
+             sin($deltaLng / 2) * sin($deltaLng / 2);
+        
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        
+        $distance = $earthRadius * $c;
+
+        return $distance;
     }
 
     private function sendSpeedLimitNotifications(Vehicle $vehicle, $driver, CompanyAccount $company, VehicleGpsData $gpsData, WorkingZone $workingZone)
@@ -161,14 +223,30 @@ class NotifySpeedLimit extends Command
         // Get users and admins for the company
         $users = User::where('company_account_id', $company->id)->get();
         $adminUsers = $users->where('is_super_user', true);
-        $regularUsers = $users->where('is_super_user', false);
 
         // Filter users associated with this vehicle (you may need to adjust this based on your user-vehicle relationship)
-        $userProfiles = $regularUsers->filter(function($user) use ($vehicle) {
-            // This is a simplified check - adjust based on your actual user-vehicle relationship
-            return true; // For now, notify all users
-        });
-
+        $userProfiles = $users->map(function($user) {
+                $vehicleIds = [];
+                if ($user->profile && $user->profile->vehicles) {
+                    $vehicles = $user->profile->vehicles;
+                    if (is_array($vehicles)) {
+                        foreach ($vehicles as $v) {
+                            $vehicleIds[] = is_object($v) && isset($v->id) ? $v->id : $v;
+                        }
+                    } elseif ($vehicles instanceof \Illuminate\Support\Collection) {
+                        foreach ($vehicles as $v) {
+                            $vehicleIds[] = is_object($v) && isset($v->id) ? $v->id : $v;
+                        }
+                    }
+                }
+                return [
+                    'user_id' => $user->id, // For direct user notification if needed
+                    'profile_id' => $user->profile_id, // For targeting profile
+                    'vehicles' => collect($vehicleIds)->unique()->all(),
+                ];
+            })->filter(function($profile) {
+                return !empty($profile['profile_id']); // Ensure profile_id exists
+            });
         $message = sprintf(
             "Alerte Vitesse: Le véhicule %s (%s) conduit par %s a dépassé la limite de vitesse de %.0f km/h dans la zone '%s'. Vitesse enregistrée: %.0f km/h le %s.",
             $vehicle->name ?? 'N/A',
@@ -200,19 +278,21 @@ class NotifySpeedLimit extends Command
 
         // Notify regular users
         foreach ($userProfiles as $user) {
-            try {
-                NotificationService::sendNotification(
-                    target: (string)$user->id,
-                    title: $notificationTitle,
-                    body: $message,
-                    company_account_id: $company->id,
-                    recipient_id: (string)$vehicle->id,
-                    category: $notificationCategory,
-                    notif_type: $notificationType,
-                );
-                $this->line(" - Notified user ID: {$user->id}");
-            } catch (\Exception $e) {
-                Log::error("Failed to send notification to user {$user->id}: " . $e->getMessage());
+            if (in_array($vehicle->id, $user['vehicles'])) {
+                try {
+                    NotificationService::sendNotification(
+                        target: (string)$user['profile_id'],
+                        title: $notificationTitle,
+                        body: $message,
+                        company_account_id: $company->id,
+                        recipient_id: (string)$vehicle->id,
+                        category: $notificationCategory,
+                        notif_type: $notificationType,
+                    );
+                    $this->line(" - Notified user ID: {$user['user_id']}");
+                } catch (\Exception $e) {
+                    Log::error("Failed to send notification to user {$user['user_id']}: " . $e->getMessage());
+                }
             }
         }
 

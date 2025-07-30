@@ -84,6 +84,156 @@
                 </x-filament::section>
             @endif
 
+            <!-- Résumé des alertes -->
+            @if($this->hasIncidentAlerts())
+                <x-filament::section>
+                    <x-slot name="heading">
+                        📊 Résumé des alertes ({{ count($this->getIncidentAlertsData()) }} conducteurs avec alertes)
+                    </x-slot>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-2 text-left">Conducteur</th>
+                                    <th class="px-4 py-2 text-left">Limite de vitesse</th>
+                                    <th class="px-4 py-2 text-left">Zone de travail</th>
+                                    <th class="px-4 py-2 text-left">Zone de stationnement</th>
+                                    <th class="px-4 py-2 text-left">Activité après heures</th>
+                                    <th class="px-4 py-2 text-left">Début en retard</th>
+                                    <th class="px-4 py-2 text-left">Conducteur absent</th>
+                                    <th class="px-4 py-2 text-left">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($this->getPaginatedAlertsData() as $driverName => $alerts)
+                                    @php
+                                        $totalAlerts = array_sum($alerts);
+                                        $alertLevel = $totalAlerts > 10 ? 'high' : ($totalAlerts > 5 ? 'medium' : 'low');
+                                    @endphp
+                                    <tr class="border-b hover:bg-gray-50">
+                                        <td class="px-4 py-2 font-medium">{{ $driverName }}</td>
+                                        <td class="px-4 py-2">
+                                            @if($alerts['speed_limit'] > 0)
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-red-100 text-red-800 rounded-full">
+                                                    {{ $alerts['speed_limit'] }}
+                                                </span>
+                                            @else
+                                                <span class="text-gray-400">0</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            @if($alerts['working_zone'] > 0)
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-orange-100 text-orange-800 rounded-full">
+                                                    {{ $alerts['working_zone'] }}
+                                                </span>
+                                            @else
+                                                <span class="text-gray-400">0</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            @if($alerts['parking_zone'] > 0)
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
+                                                    {{ $alerts['parking_zone'] }}
+                                                </span>
+                                            @else
+                                                <span class="text-gray-400">0</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            @if($alerts['after_hours'] > 0)
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-purple-100 text-purple-800 rounded-full">
+                                                    {{ $alerts['after_hours'] }}
+                                                </span>
+                                            @else
+                                                <span class="text-gray-400">0</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            @if($alerts['late_start'] > 0)
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">
+                                                    {{ $alerts['late_start'] }}
+                                                </span>
+                                            @else
+                                                <span class="text-gray-400">0</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            @if($alerts['absent_driver'] > 0)
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">
+                                                    {{ $alerts['absent_driver'] }}
+                                                </span>
+                                            @else
+                                                <span class="text-gray-400">0</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            @if($alertLevel === 'high')
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-red-100 text-red-800 rounded-full">
+                                                    {{ $totalAlerts }}
+                                                </span>
+                                            @elseif($alertLevel === 'medium')
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
+                                                    {{ $totalAlerts }}
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-green-100 text-green-800 rounded-full">
+                                                    {{ $totalAlerts }}
+                                                </span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination for alerts -->
+                    @if($this->getAlertsTotalPages() > 1)
+                        <div class="flex items-center justify-between mt-4 px-4 py-3 bg-gray-50 border-t border-gray-200">
+                            <div class="flex items-center text-sm text-gray-700">
+                                Affichage de {{ (($alertsCurrentPage - 1) * $alertsPerPage) + 1 }} à 
+                                {{ min($alertsCurrentPage * $alertsPerPage, count($this->getIncidentAlertsData())) }} 
+                                sur {{ count($this->getIncidentAlertsData()) }} conducteurs avec alertes
+                            </div>
+                            
+                            <div class="flex items-center space-x-2">
+                                <!-- Bouton Précédent -->
+                                <button 
+                                    wire:click="previousAlertsPage" 
+                                    {{ $alertsCurrentPage <= 1 ? 'disabled' : '' }}
+                                    class="px-3 py-1 text-sm border rounded {{ $alertsCurrentPage <= 1 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-gray-700 hover:bg-gray-50' }}">
+                                    Précédent
+                                </button>
+
+                                <!-- Numéros de page -->
+                                @for($i = 1; $i <= $this->getAlertsTotalPages(); $i++)
+                                    @if($i == $alertsCurrentPage)
+                                        <span class="px-3 py-1 text-sm bg-blue-600 text-white rounded">{{ $i }}</span>
+                                    @elseif(abs($i - $alertsCurrentPage) <= 2 || $i == 1 || $i == $this->getAlertsTotalPages())
+                                        <button 
+                                            wire:click="goToAlertsPage({{ $i }})" 
+                                            class="px-3 py-1 text-sm border rounded bg-white text-gray-700 hover:bg-gray-50">
+                                            {{ $i }}
+                                        </button>
+                                    @elseif(abs($i - $alertsCurrentPage) == 3)
+                                        <span class="px-2 py-1 text-sm text-gray-400">...</span>
+                                    @endif
+                                @endfor
+
+                                <!-- Bouton Suivant -->
+                                <button 
+                                    wire:click="nextAlertsPage" 
+                                    {{ $alertsCurrentPage >= $this->getAlertsTotalPages() ? 'disabled' : '' }}
+                                    class="px-3 py-1 text-sm border rounded {{ $alertsCurrentPage >= $this->getAlertsTotalPages() ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-gray-700 hover:bg-gray-50' }}">
+                                    Suivant
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+                </x-filament::section>
+            @endif
+
             <!-- Tableau détaillé des performances -->
             @if($this->hasDrivers())
                 <x-filament::section>

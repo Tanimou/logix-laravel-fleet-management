@@ -24,6 +24,10 @@ class Kernel extends ConsoleKernel
         $schedule->command('sync:fleeti-gps')->everyFourMinutes()->withoutOverlapping();
         $schedule->command('sync:okontrol-gps')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('notify:speed-limit')->everyTenMinutes()->withoutOverlapping();
+        $schedule->command('notify:vehicles-outside-zone')->everyFifteenMinutes()->withoutOverlapping();
+        $schedule->command('notify:vehicles-outside-parking-zone')->everyTwentyMinutes()->withoutOverlapping();
+        $schedule->command('notify:working-hours-violations')->everyThirtyMinutes()->withoutOverlapping();
+        $schedule->command('notify:absent-drivers')->dailyAt('11:00')->withoutOverlapping();
         $schedule->command('notify:vehicle-without-driver')->dailyAt('10:00')->withoutOverlapping();
         $schedule->command('notify:vehicle-without-gps-data')->everyFifteenMinutes()->withoutOverlapping();
     }

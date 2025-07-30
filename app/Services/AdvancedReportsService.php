@@ -15,7 +15,6 @@ use App\Models\DriverPayment;
 use App\Models\Driver;
 use App\Models\CompanyAccount;
 use App\Models\DriverAssignment;
-use App\Enums\LocationTypeEnum;
 use App\Enums\ContractTypeEnum;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -382,7 +381,6 @@ class AdvancedReportsService
     public function getFinancialContractReport(string $leasingContractId, Carbon $startDate, Carbon $endDate): array
     {
         $contract = LeasingContract::findOrFail($leasingContractId);
-        Log::info("Generating financial report for leasing contract ID: {$leasingContractId} from {$startDate->toDateString()} to {$endDate->toDateString()}");
         
         return $this->getLeasingContractFinancialReport($contract, $startDate, $endDate);
     }
@@ -634,29 +632,69 @@ class AdvancedReportsService
             })
             ->count();
 
-        // Calculate incident alerts count for speed limit violations
+        // Calculate incident alerts count for all violation types
         $alertsCount = 0;
         if (class_exists('App\Models\IncidentAlert')) {
-            // Get company settings to determine tolerance count
-            $toleranceCount = 3; // Default tolerance
+            // Get company settings for tolerance counts
+            $companySettings = null;
             if ($companyAccountId) {
                 $companySettings = CompanyAccountSettings::where('company_account_id', $companyAccountId)->first();
-                if ($companySettings && isset($companySettings->settings['incident_parameters']['speed_limit']['tolerance_count'])) {
-                    $toleranceCount = (int) $companySettings->settings['incident_parameters']['speed_limit']['tolerance_count'];
-                }
             }
+            // Define alert categories with their default tolerance and mapping
+            $alertCategories = [
+                \App\Models\IncidentAlert::ALERT_SPEED_LIMIT => [
+                    'tolerance' => 5,
+                    'alert_type' => 'speed_limit',
+                    'tolerance_count' => 'tolerance_count'
+                ],
+                \App\Models\IncidentAlert::ALERT_WORKING_ZONE => [
+                    'tolerance' => 5,
+                    'alert_type' => 'geofence_violation',
+                    'tolerance_count' => 'tolerance_count'
+                ],
+                \App\Models\IncidentAlert::ALERT_PARKING_ZONE => [
+                    'tolerance' => 5,
+                    'alert_type' => 'parking_violation',
+                    'tolerance_count' => 'tolerance_count'
+                ],
+                \App\Models\IncidentAlert::ALERT_AFTER_HOURS => [
+                    'tolerance' => 5,
+                    'alert_type' => 'working_hours_violation',
+                    'tolerance_count' => 'tolerance_count'
+                ],
+                \App\Models\IncidentAlert::ALERT_LATE_START => [
+                    'tolerance' => 5,
+                    'alert_type' => 'working_hours_violation',
+                    'tolerance_count' => 'tolerance_count'
+                ],
+                \App\Models\IncidentAlert::ALERT_ABSENT_DRIVER => [
+                    'tolerance' => 5,
+                    'alert_type' => 'absent_driver',
+                    'tolerance_count' => 'tolerance_count'
+                ],
+            ];
 
-            // Get total speed limit alerts for the driver in the period
-            $totalSpeedAlerts = \App\Models\IncidentAlert::where('driver_id', $driverId)
-                ->where('alert_category', \App\Models\IncidentAlert::ALERT_SPEED_LIMIT)
-                ->whereBetween('alert_date', [$startDate, $endDate])
-                ->sum('alert_count');
+            // Calculate excess alerts for each category
+            foreach ($alertCategories as $category => $config) {
+                // Get tolerance count from settings or use default
+                $toleranceCount = $config['tolerance'];
 
-            // Calculate excess alerts (only count alerts above tolerance)
-            $alertsCount = max(0, $totalSpeedAlerts - $toleranceCount);
+                if ($companySettings && isset($companySettings->settings['incident_parameters'][$config['alert_type']][$config['tolerance_count']])) {
+                    $toleranceCount = (int) $companySettings->settings['incident_parameters'][$config['alert_type']][$config['tolerance_count']] ?? $toleranceCount;
+                }
+
+                // Get total alerts for this category
+                $totalCategoryAlerts = \App\Models\IncidentAlert::where('driver_id', $driverId)
+                    ->where('alert_category', $category)
+                    ->whereBetween('alert_date', [$startDate, $endDate])
+                    ->sum('alert_count');
+                $total=$totalCategoryAlerts - $toleranceCount;
+                // Add excess alerts (only count alerts above tolerance)
+                $alertsCount += max(0, $totalCategoryAlerts - $toleranceCount);
+            }
         }
 
-        // Total incidents count = claim notices + excess incident alerts
+        // Total incidents count = claim notices + excess incident alerts (all categories)
         $incidentsCount = $claimNoticesCount + $alertsCount;
 
         // Calculate revenue with optimized query
@@ -682,7 +720,7 @@ class AdvancedReportsService
             ->sum('maintenance_cost') ?? 0;
 
         // Calculate performance metrics
-        $safetyScore = max(0, 100 - ($incidentsCount * 10));
+        $safetyScore = max(0, 100 - $incidentsCount);
         
         $energyEfficiency = ($totalRevenue > 0 && $totalDistance > 0) ? 
             ($totalRevenue / $totalDistance) : 0;
@@ -1116,7 +1154,6 @@ class AdvancedReportsService
     public function getMaintenanceReportForVehicleOwner(string $vehicleOwnerId, Carbon $startDate, Carbon $endDate, ?string $vehicleId = null): array
     {
         $companyAccountId = VehicleOwner::findOrFail($vehicleOwnerId)->company_account_id;
-        Log::info("company account id: " . $companyAccountId);
         $query = VehicleMaintenance::whereHas('vehicle', function ($q) use ($vehicleOwnerId) {
             $leasingContracts = LeasingContract::where('vehicle_owner_id', $vehicleOwnerId)->get();
             //filter leasing contracts to take active contracts
@@ -1132,7 +1169,6 @@ class AdvancedReportsService
         }
         
         $maintenances = $query->get();
-        Log::info("maintenance count: " . $maintenances->count());
         // Coût total de maintenance
         $totalCost = $maintenances->sum('maintenance_cost') ?? 0;
         
@@ -1369,7 +1405,6 @@ class AdvancedReportsService
         
         // Revenus et coûts (simulés pour la démonstration)
         $leasingContractId = $vehicles->first()->leasing_contract_id ?? null;
-        Log::info("Leasing Contract ID: $leasingContractId");
         $totalRevenue = RentPayment::where('leasing_contract_id', $leasingContractId)
             ->whereBetween('paid_at', [$startDate, $endDate])
             ->sum('amount_paid') ?? 0;

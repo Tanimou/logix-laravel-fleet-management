@@ -25,6 +25,8 @@ class DriverPerformanceReport extends Page implements HasForms
     public ?array $reportData = null;
     public int $currentPage = 1;
     public int $perPage = 10;
+    public int $alertsCurrentPage = 1;
+    public int $alertsPerPage = 10;
 
     public function mount(): void
     {
@@ -109,6 +111,7 @@ class DriverPerformanceReport extends Page implements HasForms
         
         // Réinitialiser la pagination
         $this->currentPage = 1;
+        $this->alertsCurrentPage = 1;
         
         Notification::make()
             ->title('Rapport de performance des conducteurs généré avec succès !')
@@ -184,5 +187,99 @@ class DriverPerformanceReport extends Page implements HasForms
     public function hasDrivers(): bool
     {
         return $this->reportData && isset($this->reportData['drivers']) && count($this->reportData['drivers']) > 0;
+    }
+
+    // Methods for incident alerts table
+    public function getIncidentAlertsData(): array
+    {
+        if (!$this->reportData || !isset($this->reportData['drivers'])) {
+            return [];
+        }
+
+        $user = Auth::user();
+        $startDate = Carbon::parse($this->data['start_date']);
+        $endDate = Carbon::parse($this->data['end_date']);
+        $driverId = $this->data['driver_id'] ?? null;
+
+        // Build query for incident alerts with proper company filtering
+        $query = \App\Models\IncidentAlert::with(['driver', 'vehicle'])
+            ->where('company_account_id', $user->company_account_id)
+            ->whereBetween('alert_date', [$startDate, $endDate])
+            ->whereHas('driver', function ($q) use ($user) {
+                $q->where('company_account_id', $user->company_account_id);
+            });
+
+        if ($driverId) {
+            $query->where('driver_id', $driverId);
+        }
+
+        $alerts = $query->orderBy('alert_date', 'desc')
+                       ->orderBy('driver_id')
+                       ->get();
+
+        // Group alerts by driver
+        $alertsByDriver = [];
+        $alertCategories = \App\Models\IncidentAlert::getAlertCategories();
+
+        foreach ($alerts as $alert) {
+            $driverName = $alert->driver->full_name ?? 'Conducteur inconnu';
+            
+            // Double-check that the driver belongs to the current company
+            if ($alert->driver && $alert->driver->company_account_id !== $user->company_account_id) {
+                continue; // Skip drivers from other companies
+            }
+            
+            if (!isset($alertsByDriver[$driverName])) {
+                $alertsByDriver[$driverName] = [];
+                foreach ($alertCategories as $category => $label) {
+                    $alertsByDriver[$driverName][$category] = 0;
+                }
+            }
+            
+            $alertsByDriver[$driverName][$alert->alert_category] += $alert->alert_count;
+        }
+
+        return $alertsByDriver;
+    }
+
+    public function getPaginatedAlertsData(): array
+    {
+        $alertsData = $this->getIncidentAlertsData();
+        $offset = ($this->alertsCurrentPage - 1) * $this->alertsPerPage;
+        
+        return array_slice($alertsData, $offset, $this->alertsPerPage, true);
+    }
+
+    public function getAlertsTotalPages(): int
+    {
+        $alertsData = $this->getIncidentAlertsData();
+        return ceil(count($alertsData) / $this->alertsPerPage);
+    }
+
+    public function previousAlertsPage(): void
+    {
+        if ($this->alertsCurrentPage > 1) {
+            $this->alertsCurrentPage--;
+        }
+    }
+
+    public function nextAlertsPage(): void
+    {
+        if ($this->alertsCurrentPage < $this->getAlertsTotalPages()) {
+            $this->alertsCurrentPage++;
+        }
+    }
+
+    public function goToAlertsPage(int $page): void
+    {
+        if ($page >= 1 && $page <= $this->getAlertsTotalPages()) {
+            $this->alertsCurrentPage = $page;
+        }
+    }
+
+    public function hasIncidentAlerts(): bool
+    {
+        $alertsData = $this->getIncidentAlertsData();
+        return count($alertsData) > 0;
     }
 }

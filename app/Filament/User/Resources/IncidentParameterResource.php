@@ -48,7 +48,7 @@ class IncidentParameterResource extends Resource
                         Grid::make(2)
                             ->schema([
                                 TextInput::make('settings.incident_parameters.speed_limit.tolerance_count')
-                                    ->label('Nombre d\'alertes de vitesse tolérées')
+                                    ->label('Nombre d\'alertes de dépassement de vitesse tolérées')
                                     ->helperText('Nombre d\'alertes de dépassement de vitesse avant considération comme faute')
                                     ->numeric()
                                     ->default(3)
@@ -66,8 +66,8 @@ class IncidentParameterResource extends Resource
                         Grid::make(2)
                             ->schema([
                                 TextInput::make('settings.incident_parameters.geofence_violation.tolerance_count')
-                                    ->label('Nombre d\'alertes de géofencing tolérées')
-                                    ->helperText('Nombre d\'alertes de sortie de zone avant considération comme faute')
+                                    ->label('Nombre d\'alertes de sortie de zone de travail tolérées')
+                                    ->helperText('Nombre d\'alertes de sortie de zone de travail avant considération comme faute')
                                     ->numeric()
                                     ->default(2)
                                     ->minValue(1)
@@ -77,24 +77,60 @@ class IncidentParameterResource extends Resource
                                 Toggle::make('settings.incident_parameters.geofence_violation.enabled')
                                     ->label('Alertes de géofencing activées')
                                     ->default(false)
-                                    ->helperText('Activer/désactiver les alertes de sortie de zone'),
+                                    ->helperText('Activer/désactiver les alertes de sortie de zone de travail'),
+                            ]),
+                                                Grid::make(2)
+                            ->schema([
+                                TextInput::make('settings.incident_parameters.parking_violation.tolerance_count')
+                                    ->label('Nombre d\'alertes de sortie de zone de stationnement tolérées')
+                                    ->helperText('Nombre d\'alertes de sortie de zone de stationnement avant considération comme faute')
+                                    ->numeric()
+                                    ->default(2)
+                                    ->minValue(1)
+                                    ->maxValue(50)
+                                    ->suffix('alertes'),
+
+                                Toggle::make('settings.incident_parameters.parking_violation.enabled')
+                                    ->label('Alertes de stationnement activées')
+                                    ->default(false)
+                                    ->helperText('Activer/désactiver les alertes de sortie de zone de stationnement'),
+                            ]),
+
+
+    
+
+                        Grid::make(2)
+                            ->schema([
+                                TextInput::make('settings.incident_parameters.working_hours_violation.tolerance_count')
+                                    ->label('Nombre d\'alertes d\'horaires tolérées')
+                                    ->helperText('Nombre d\'alertes de violation d\'horaires avant considération comme faute')
+                                    ->numeric()
+                                    ->default(3)
+                                    ->minValue(1)
+                                    ->maxValue(50)
+                                    ->suffix('alertes'),
+
+                                Toggle::make('settings.incident_parameters.working_hours_violation.enabled')
+                                    ->label('Alertes d\'horaires activées')
+                                    ->default(false)
+                                    ->helperText('Activer/désactiver les alertes de violation d\'horaires de travail'),
                             ]),
 
                         Grid::make(2)
                             ->schema([
-                                TextInput::make('settings.incident_parameters.unauthorized_use.tolerance_count')
-                                    ->label('Nombre d\'alertes d\'usage non autorisé tolérées')
-                                    ->helperText('Nombre d\'alertes d\'usage hors horaires avant considération comme faute')
+                                TextInput::make('settings.incident_parameters.absent_driver.tolerance_count')
+                                    ->label('Nombre d\'alertes d\'absence tolérées')
+                                    ->helperText('Nombre d\'alertes d\'absence de conducteur avant considération comme faute')
                                     ->numeric()
                                     ->default(1)
                                     ->minValue(1)
                                     ->maxValue(50)
                                     ->suffix('alertes'),
 
-                                Toggle::make('settings.incident_parameters.unauthorized_use.enabled')
-                                    ->label('Alertes d\'usage non autorisé activées')
+                                Toggle::make('settings.incident_parameters.absent_driver.enabled')
+                                    ->label('Alertes d\'absence activées')
                                     ->default(false)
-                                    ->helperText('Activer/désactiver les alertes d\'usage non autorisé'),
+                                    ->helperText('Activer/désactiver les alertes de conducteur absent'),
                             ]),
                     ])
                     ->columnSpanFull(),
@@ -155,6 +191,36 @@ class IncidentParameterResource extends Resource
                     ->falseIcon('heroicon-o-x-circle')
                     ->trueColor('success')
                     ->falseColor('danger'),
+
+                Tables\Columns\TextColumn::make('geofence_tolerance')
+                    ->label('Seuil Géofencing')
+                    ->getStateUsing(function ($record) {
+                        $settings = $record->settings ?? [];
+                        return $settings['incident_parameters']['geofence_violation']['tolerance_count'] ?? 'Non défini';
+                    })
+                    ->suffix(' alertes')
+                    ->badge()
+                    ->color('warning'),
+
+                Tables\Columns\TextColumn::make('working_hours_tolerance')
+                    ->label('Seuil Horaires')
+                    ->getStateUsing(function ($record) {
+                        $settings = $record->settings ?? [];
+                        return $settings['incident_parameters']['working_hours_violation']['tolerance_count'] ?? 'Non défini';
+                    })
+                    ->suffix(' alertes')
+                    ->badge()
+                    ->color('info'),
+
+                Tables\Columns\TextColumn::make('absent_driver_tolerance')
+                    ->label('Seuil Absence')
+                    ->getStateUsing(function ($record) {
+                        $settings = $record->settings ?? [];
+                        return $settings['incident_parameters']['absent_driver']['tolerance_count'] ?? 'Non défini';
+                    })
+                    ->suffix(' alertes')
+                    ->badge()
+                    ->color('danger'),
 
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label('Dernière Modification')
