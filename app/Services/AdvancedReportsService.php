@@ -328,24 +328,65 @@ class AdvancedReportsService
             $query->where('vehicle_id', $vehicleId);
         }
         
-        $incidents = $query->get();
+        $incidents = $query->with(['vehicle', 'driver'])->get();
         
-        // Incidents ouverts vs résolus
-        $openIncidents = $incidents->where('status', '!=', 'resolved')->count();
-        $resolvedIncidents = $incidents->where('status', 'resolved')->count();
+        // Incidents ouverts vs résolus - using new status constants
+        $openIncidents = $incidents->whereIn('status', [
+            ClaimNotice::STATUS_OPEN, 
+            ClaimNotice::STATUS_IN_PROGRESS
+        ])->count();
+        $resolvedIncidents = $incidents->whereIn('status', [
+            ClaimNotice::STATUS_RESOLVED,
+            ClaimNotice::STATUS_CLOSED
+        ])->count();
         
-        // Répartition par type
-        $incidentsByType = $incidents->groupBy('categorie')->map->count();
+        // Répartition par type d'incident - using incident_type field
+        $incidentsByType = $incidents->groupBy(function ($incident) {
+            return $incident->incident_type ? 
+                (ClaimNotice::getIncidentTypes()[$incident->incident_type] ?? $incident->incident_type) : 
+                'Non spécifié';
+        })->map->count()->sortDesc();
         
-        // Temps moyen de résolution
+        // Répartition par priorité
+        $incidentsByPriority = $incidents->groupBy(function ($incident) {
+            return ClaimNotice::getPriorityOptions()[$incident->priority] ?? $incident->priority;
+        })->map->count();
+        
+        // Temps moyen de résolution - using resolved_at field
         $resolvedIncidentsWithDates = $incidents->filter(function ($incident) {
-            return $incident->claim_date && $incident->updated_at && $incident->status === 'resolved';
+            return $incident->claim_date && $incident->resolved_at && 
+                   in_array($incident->status, [ClaimNotice::STATUS_RESOLVED, ClaimNotice::STATUS_CLOSED]);
         });
         
         $averageResolutionTime = $resolvedIncidentsWithDates->isEmpty() ? 0 :
             $resolvedIncidentsWithDates->avg(function ($incident) {
-                return Carbon::parse($incident->claim_date)->diffInDays($incident->updated_at);
+                return Carbon::parse($incident->claim_date)->diffInDays($incident->resolved_at);
             });
+        
+        // Coûts des incidents
+        $totalEstimatedCost = $incidents->sum('estimated_cost') ?? 0;
+        $totalActualCost = $incidents->sum('actual_cost') ?? 0;
+        $averageIncidentCost = $incidents->where('actual_cost', '>', 0)->avg('actual_cost') ?? 0;
+        
+        // Incidents par véhicule
+        $incidentsByVehicle = $incidents->groupBy('vehicle.plate_number')->map(function ($vehicleIncidents) {
+            return [
+                'count' => $vehicleIncidents->count(),
+                'resolved' => $vehicleIncidents->whereIn('status', [ClaimNotice::STATUS_RESOLVED, ClaimNotice::STATUS_CLOSED])->count(),
+                'total_cost' => $vehicleIncidents->sum('actual_cost') ?? 0,
+            ];
+        })->sortByDesc('count');
+        
+        // Incidents par conducteur
+        $incidentsByDriver = $incidents->filter(function ($incident) {
+            return $incident->driver;
+        })->groupBy('driver.full_name')->map(function ($driverIncidents) {
+            return [
+                'count' => $driverIncidents->count(),
+                'resolved' => $driverIncidents->whereIn('status', [ClaimNotice::STATUS_RESOLVED, ClaimNotice::STATUS_CLOSED])->count(),
+                'total_cost' => $driverIncidents->sum('actual_cost') ?? 0,
+            ];
+        })->sortByDesc('count');
         
         // Fréquence pour 10 000 km
         $totalDistance = TripData::whereHas('vehicle', function ($q) use ($companyAccountId) {
@@ -359,19 +400,39 @@ class AdvancedReportsService
             if ($vehicleCategory) {
                 $q->where('vehicle_category', $vehicleCategory);
             }
-        })->whereBetween('start_time', [$startDate, $endDate])->sum('distance') ?? 0;
+        })->whereBetween('start_time', [$startDate, $endDate])->sum('distance') / 1000; // Convert to km
         
-        // Protection contre la division par zéro
-        $frequencyPer10000km = $totalDistance > 0 ? ($incidents->count() / $totalDistance) * 10000 : 0;
+        $frequencyPer10000km = $totalDistance > 0 ? round(($incidents->count() / $totalDistance) * 10000, 2) : 0;
+        
+        // Incidents récents pour affichage
+        $recentIncidents = $incidents->sortByDesc('claim_date')->take(10);
+        
+        // Tendances mensuelles
+        $monthlyTrends = $incidents->groupBy(function ($incident) {
+            return Carbon::parse($incident->claim_date)->format('Y-m');
+        })->map(function ($monthIncidents) {
+            return [
+                'count' => $monthIncidents->count(),
+                'resolved' => $monthIncidents->whereIn('status', [ClaimNotice::STATUS_RESOLVED, ClaimNotice::STATUS_CLOSED])->count(),
+                'cost' => $monthIncidents->sum('actual_cost') ?? 0,
+            ];
+        })->sortKeys();
         
         return [
             'open_incidents' => $openIncidents,
             'resolved_incidents' => $resolvedIncidents,
             'total_incidents' => $incidents->count(),
             'incidents_by_type' => $incidentsByType,
+            'incidents_by_priority' => $incidentsByPriority,
+            'incidents_by_vehicle' => $incidentsByVehicle,
+            'incidents_by_driver' => $incidentsByDriver,
+            'monthly_trends' => $monthlyTrends,
             'average_resolution_time_days' => round($averageResolutionTime, 1),
-            'frequency_per_10000km' => round($frequencyPer10000km, 2),
-            'recent_incidents' => $incidents->sortByDesc('claim_date')->take(10)->values()
+            'frequency_per_10000km' => $frequencyPer10000km,
+            'total_estimated_cost' => $totalEstimatedCost,
+            'total_actual_cost' => $totalActualCost,
+            'average_incident_cost' => round($averageIncidentCost, 2),
+            'recent_incidents' => $recentIncidents->values()
         ];
     }
 
