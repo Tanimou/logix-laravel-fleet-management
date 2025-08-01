@@ -43,7 +43,7 @@
                         <x-heroicon-o-currency-euro class="w-8 h-8 text-yellow-600 mr-3" />
                         <div>
                             <p class="text-sm font-medium text-gray-600">Coût total</p>
-                            <p class="text-2xl font-bold text-yellow-600">{{ number_format($reportData['total_actual_cost'], 0, ',', ' ') }}€</p>
+                            <p class="text-2xl font-bold text-yellow-600">{{ number_format($reportData['total_actual_cost'], 0, ',', ' ') }}FCFA</p>
                             <p class="text-xs text-gray-500">Coûts réels</p>
                         </div>
                     </div>
@@ -154,7 +154,7 @@
                                             </span>
                                         </td>
                                         <td class="px-4 py-2 text-center font-medium">
-                                            {{ number_format($data['total_cost'], 0, ',', ' ') }}€
+                                            {{ number_format($data['total_cost'], 0, ',', ' ') }}FCFA
                                         </td>
                                         <td class="px-4 py-2 text-center">
                                             @php
@@ -210,7 +210,7 @@
                                             </span>
                                         </td>
                                         <td class="px-4 py-2 text-center font-medium">
-                                            {{ number_format($data['total_cost'], 0, ',', ' ') }}€
+                                            {{ number_format($data['total_cost'], 0, ',', ' ') }}FCFA
                                         </td>
                                     </tr>
                                 @endforeach
@@ -284,8 +284,8 @@
                                             </span>
                                         </td>
                                         <td class="px-4 py-2 font-medium">
-                                            {{ $incident->actual_cost ? number_format($incident->actual_cost, 0, ',', ' ') . '€' : 
-                                               ($incident->estimated_cost ? '~' . number_format($incident->estimated_cost, 0, ',', ' ') . '€' : '-') }}
+                                            {{ $incident->actual_cost ? number_format($incident->actual_cost, 0, ',', ' ') . 'FCFA' : 
+                                               ($incident->estimated_cost ? '~' . number_format($incident->estimated_cost, 0, ',', ' ') . 'FCFA' : '-') }}
                                         </td>
                                     </tr>
                                 @endforeach
@@ -342,7 +342,7 @@
                                 <div>
                                     <h4 class="font-medium text-orange-800">Coût moyen élevé</h4>
                                     <p class="text-orange-700 text-sm">
-                                        Le coût moyen par incident ({{ number_format($reportData['average_incident_cost'], 0, ',', ' ') }}€) 
+                                        Le coût moyen par incident ({{ number_format($reportData['average_incident_cost'], 0, ',', ' ') }}FCFA) 
                                         est élevé. Considérez des mesures préventives et une meilleure maintenance préventive.
                                     </p>
                                 </div>

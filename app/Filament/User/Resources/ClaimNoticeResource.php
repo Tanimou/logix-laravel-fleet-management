@@ -213,15 +213,15 @@ class ClaimNoticeResource extends Resource
                                         Grid::make(2)
                                             ->schema([
                                                 TextInput::make('estimated_cost')
-                                                    ->label('Coût estimé (€)')
+                                                    ->label('Coût estimé (FCFA)')
                                                     ->numeric()
-                                                    ->prefix('€')
+                                                    ->prefix('FCFA')
                                                     ->step(0.01),
                                                     
                                                 TextInput::make('actual_cost')
-                                                    ->label('Coût réel (€)')
+                                                    ->label('Coût réel (FCFA)')
                                                     ->numeric()
-                                                    ->prefix('€')
+                                                    ->prefix('FCFA')
                                                     ->step(0.01),
                                             ]),
                                     ]),
@@ -327,13 +327,13 @@ class ClaimNoticeResource extends Resource
                 
                 TextColumn::make('estimated_cost')
                     ->label('Coût estimé')
-                    ->money('EUR')
+                    ->money('XOF')
                     ->sortable()
                     ->toggleable(),
                 
                 TextColumn::make('actual_cost')
                     ->label('Coût réel')
-                    ->money('EUR')
+                    ->money('XOF')
                     ->sortable()
                     ->toggleable(),
                 

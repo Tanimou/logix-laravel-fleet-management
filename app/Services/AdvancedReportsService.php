@@ -789,6 +789,8 @@ class AdvancedReportsService
         // Fix productivity calculation: avoid division by zero and use proper logic
         $productivity = ($totalRevenue > 0 && $maintenanceCosts >= 0) ? 
             ($totalRevenue  / max($maintenanceCosts, 1)) * 100 : 0;
+        // Ensure productivity is capped at 100
+        $productivity = min($productivity, 100);
         
         // Weighted performance score
         $performanceScore = (0.4 * $safetyScore) + (0.4 * $productivity) + (0.2 * $energyEfficiency);
