@@ -270,7 +270,7 @@
                                         <p class="text-sm text-gray-600">{{ $alert['message'] }}</p>
                                         @if(isset($alert['vehicle']))
                                             <p class="text-xs text-gray-500 mt-1">
-                                                Véhicule: {{ $alert['vehicle']->license_plate }}
+                                                Véhicule: {{ $alert['vehicle']->plate_number ?? $alert['vehicle']->temporary_plate_number ?? 'N/A' }}
                                             </p>
                                         @endif
                                     </div>
