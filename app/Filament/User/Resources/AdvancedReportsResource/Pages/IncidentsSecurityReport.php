@@ -100,12 +100,6 @@ class IncidentsSecurityReport extends Page implements HasForms
                 ->action('exportExcel')
                 ->visible(fn () => $this->reportData !== null),
                 
-            Actions\Action::make('global_export')
-                ->label('Export Tous les Rapports')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('warning')
-                ->action('exportAllReports')
-                ->visible(fn () => $this->reportData !== null),
         ];
     }
 
@@ -177,32 +171,5 @@ class IncidentsSecurityReport extends Page implements HasForms
         }
     }
 
-    public function exportAllReports()
-    {
-        try {
-            $user = Auth::user();
-            $startDate = Carbon::parse($this->data['start_date']);
-            $endDate = Carbon::parse($this->data['end_date']);
-            
-            $service = new AdvancedReportsService();
-            $export = new AllReportsExport(
-                $service,
-                $user->company_account_id,
-                $startDate,
-                $endDate,
-                []
-            );
-            
-            $filename = "tous_rapports_" . $startDate->format('Y-m-d') . "_" . $endDate->format('Y-m-d') . ".xlsx";
-            
-            return Excel::download($export, $filename);
-            
-        } catch (\Exception $e) {
-            Notification::make()
-                ->title('Erreur lors de l\'export global')
-                ->body('Une erreur est survenue: ' . $e->getMessage())
-                ->danger()
-                ->send();
-        }
-    }
+    
 }

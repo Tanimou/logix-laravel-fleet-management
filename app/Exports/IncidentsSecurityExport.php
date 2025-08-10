@@ -56,6 +56,7 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                     'font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => '1F4E79']],
                     'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
                     'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E7F3FF']],
+                    'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'C7D2FE']]],
                 ]);
                 $sheet->getRowDimension($currentRow)->setRowHeight(28);
                 $currentRow += 2;
@@ -94,6 +95,10 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                     $currentRow++;
                 }
                 $this->applyTableStyle($sheet, "A{$start}:B" . ($currentRow - 1));
+                // Box the metrics table
+                $sheet->getStyle("A" . ($start - 1) . ":C" . ($currentRow - 1))->applyFromArray([
+                    'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
+                ]);
                 $currentRow += 1;
 
                 // Section: Répartition par type d'incident (summary)
@@ -106,6 +111,7 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                 $sheet->setCellValue('B' . $currentRow, 'Nombre');
                 $sheet->setCellValue('C' . $currentRow, '% du total');
                 $sheet->getStyle("A{$currentRow}:C{$currentRow}")->applyFromArray($this->tableHeaderStyle());
+                $headerTypeRow = $currentRow;
                 $currentRow += 1;
                 $totalIncidents = max(1, (int) $data['total_incidents']);
                 $startType = $currentRow;
@@ -117,6 +123,10 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                 }
                 if ($currentRow > $startType) {
                     $this->applyTableStyle($sheet, "A{$startType}:C" . ($currentRow - 1));
+                    // Outline full table (header + data)
+                    $sheet->getStyle("A{$headerTypeRow}:C" . ($currentRow - 1))->applyFromArray([
+                        'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
+                    ]);
                 }
                 $currentRow += 1;
 
@@ -128,6 +138,7 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                 $sheet->setCellValue('A' . $currentRow, 'Priorité');
                 $sheet->setCellValue('B' . $currentRow, 'Nombre');
                 $sheet->getStyle("A{$currentRow}:B{$currentRow}")->applyFromArray($this->tableHeaderStyle());
+                $headerPrioRow = $currentRow;
                 $currentRow += 1;
                 $startPrio = $currentRow;
                 foreach ($data['incidents_by_priority'] as $priority => $count) {
@@ -137,6 +148,9 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                 }
                 if ($currentRow > $startPrio) {
                     $this->applyTableStyle($sheet, "A{$startPrio}:B" . ($currentRow - 1));
+                    $sheet->getStyle("A{$headerPrioRow}:B" . ($currentRow - 1))->applyFromArray([
+                        'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
+                    ]);
                 }
                 $currentRow += 1;
 
@@ -150,6 +164,7 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                         ['Véhicule', 'Total incidents', 'Résolus', 'Coût total (FCFA)', 'Taux résolution'],
                     ], null, 'A' . $currentRow);
                     $sheet->getStyle("A{$currentRow}:E{$currentRow}")->applyFromArray($this->tableHeaderStyle());
+                    $vehHeaderRow = $currentRow;
                     $currentRow += 1;
                     $startVeh = $currentRow;
                     $limit = 0;
@@ -170,6 +185,9 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                     }
                     if ($currentRow > $startVeh) {
                         $this->applyTableStyle($sheet, "A{$startVeh}:E" . ($currentRow - 1));
+                        $sheet->getStyle("A{$vehHeaderRow}:E" . ($currentRow - 1))->applyFromArray([
+                            'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
+                        ]);
                     }
                     $currentRow += 1;
                 }
@@ -184,6 +202,7 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                         ['Conducteur', 'Total incidents', 'Résolus', 'Coût total (FCFA)'],
                     ], null, 'A' . $currentRow);
                     $sheet->getStyle("A{$currentRow}:D{$currentRow}")->applyFromArray($this->tableHeaderStyle());
+                    $drvHeaderRow = $currentRow;
                     $currentRow += 1;
                     $startDrv = $currentRow;
                     $limit = 0;
@@ -202,6 +221,9 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                     }
                     if ($currentRow > $startDrv) {
                         $this->applyTableStyle($sheet, "A{$startDrv}:D" . ($currentRow - 1));
+                        $sheet->getStyle("A{$drvHeaderRow}:D" . ($currentRow - 1))->applyFromArray([
+                            'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
+                        ]);
                     }
                     $currentRow += 1;
                 }
@@ -216,6 +238,7 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                         ['Date', 'Type', 'Véhicule', 'Conducteur', 'Lieu', 'Priorité', 'Statut', 'Coût'],
                     ], null, 'A' . $currentRow);
                     $sheet->getStyle("A{$currentRow}:H{$currentRow}")->applyFromArray($this->tableHeaderStyle());
+                    $recentHeaderRow = $currentRow;
                     $currentRow += 1;
                     $startRecent = $currentRow;
                     foreach ($data['recent_incidents'] as $incident) {
@@ -240,6 +263,9 @@ class IncidentsSecurityExport implements FromCollection, WithEvents, ShouldAutoS
                     }
                     if ($currentRow > $startRecent) {
                         $this->applyTableStyle($sheet, "A{$startRecent}:H" . ($currentRow - 1));
+                        $sheet->getStyle("A{$recentHeaderRow}:H" . ($currentRow - 1))->applyFromArray([
+                            'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
+                        ]);
                     }
                 }
             },

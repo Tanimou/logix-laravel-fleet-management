@@ -3,205 +3,249 @@
 namespace App\Exports;
 
 use App\Services\AdvancedReportsService;
+use App\Services\ExcelExportService;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use Carbon\Carbon;
-use Illuminate\Support\Collection;
 
-class MaintenanceExport implements FromCollection, WithHeadings, WithStyles, WithTitle
+class MaintenanceExport implements FromCollection, WithEvents, ShouldAutoSize
 {
-    public function __construct(
-        private AdvancedReportsService $reportsService,
-        private string $companyAccountId,
-        private Carbon $startDate,
-        private Carbon $endDate,
-        private array $filters = []
-    ) {}
+    private AdvancedReportsService $reportsService;
+    private ExcelExportService $excelService;
+    private array $filters;
+    private string $companyAccountId;
+    private Carbon $startDate;
+    private Carbon $endDate;
+
+    public function __construct(AdvancedReportsService $reportsService, string $companyAccountId, Carbon $startDate, Carbon $endDate, array $filters = [])
+    {
+        $this->reportsService = $reportsService;
+        $this->excelService = new ExcelExportService();
+        $this->filters = $filters;
+        $this->companyAccountId = $companyAccountId;
+        $this->startDate = $startDate;
+        $this->endDate = $endDate;
+    }
 
     public function collection()
     {
-        // Get the maintenance report data from the service
-        $data = $this->reportsService->getMaintenanceReport(
-            $this->companyAccountId,
-            $this->startDate,
-            $this->endDate,
-            $this->filters['vehicle_id'] ?? null
-        );
-
-        $collection = new Collection();
-
-        // Add summary section first
-        $collection->push(['RÉSUMÉ DES MAINTENANCES']);
-        $collection->push(['']);
-        $collection->push(['Coût total de maintenance', 'FCFA ' . number_format($data['total_cost'], 0, ',', ' ')]);
-        $collection->push(['Temps d\'immobilisation total', $data['total_downtime_hours'] . ' heures']);
-        $collection->push(['Nombre total d\'interventions', $data['total_interventions']]);
-        $collection->push(['Coût moyen par intervention', 'FCFA ' . number_format($data['average_cost_per_intervention'], 0, ',', ' ')]);
-        $collection->push(['']);
-        
-        // Add top interventions
-        $collection->push(['TOP INTERVENTIONS']);
-        $collection->push(['Type d\'intervention', 'Nombre']);
-        foreach ($data['top_interventions'] as $type => $count) {
-            $collection->push([$type, $count]);
-        }
-        $collection->push(['']);
-        
-        // Add vehicles needing attention if any
-        if ($data['vehicles_needing_attention']->isNotEmpty()) {
-            $collection->push(['VÉHICULES NÉCESSITANT UNE ATTENTION']);
-            $collection->push(['Véhicule', 'Raison']);
-            foreach ($data['vehicles_needing_attention'] as $vehicle) {
-                $collection->push([
-                    $vehicle->plate_number ?? $vehicle->brand . ' ' . $vehicle->model,
-                    'Maintenance programmée'
-                ]);
-            }
-            $collection->push(['']);
-        }
-        
-        // Add detailed maintenance records table
-        $collection->push(['TABLEAU DES MAINTENANCES DÉTAILLÉES']);
-        $collection->push(['']);
-
-        // Add maintenance records
-        if (isset($data['maintenance_records']) && $data['maintenance_records']->isNotEmpty()) {
-            // Headers for maintenance records are added via headings() method
-            foreach ($data['maintenance_records'] as $maintenance) {
-                $collection->push([
-                    $maintenance->vehicle->plate_number ?? ($maintenance->vehicle->brand . ' ' . $maintenance->vehicle->model),
-                    $maintenance->maintenance_type ?? 'Non spécifié',
-                    $maintenance->maintenance_responsable ?? 'Non spécifié',
-                    $maintenance->maintenance_responsable_phone_number ?? 'Non spécifié',
-                    $maintenance->maintenance_garage ?? 'Non spécifié',
-                    $maintenance->maintenance_location ?? 'Non spécifié',
-                    $this->translateStatus($maintenance->status),
-                    $maintenance->motif ?? 'Non spécifié',
-                    $maintenance->description ?? 'Non spécifiée',
-                    $maintenance->maintenance_start_date ? Carbon::parse($maintenance->maintenance_start_date)->format('d/m/Y H:i') : 'Non définie',
-                    $maintenance->maintenance_start_date_probable ? Carbon::parse($maintenance->maintenance_start_date_probable)->format('d/m/Y H:i') : 'Non définie',
-                    $maintenance->maintenance_end_date ? Carbon::parse($maintenance->maintenance_end_date)->format('d/m/Y H:i') : 'Non définie',
-                    $maintenance->maintenance_end_date_probable ? Carbon::parse($maintenance->maintenance_end_date_probable)->format('d/m/Y H:i') : 'Non définie',
-                    $maintenance->maintenance_cost ? 'FCFA ' . number_format($maintenance->maintenance_cost, 0, ',', ' ') : 'FCFA 0',
-                    $maintenance->duration ? $maintenance->duration . ' heures' : '0 heures',
-                    $maintenance->maintenance_description ?? 'Non spécifiée'
-                ]);
-            }
-        } else {
-            $collection->push(['Aucune maintenance trouvée pour la période sélectionnée']);
-        }
-
-        return $collection;
+        // We build the entire sheet in AfterSheet; return an empty collection here
+        return new Collection();
     }
 
-    public function headings(): array
+    public function registerEvents(): array
     {
-        // We need to calculate where the detailed table starts
-        $data = $this->reportsService->getMaintenanceReport(
-            $this->companyAccountId,
-            $this->startDate,
-            $this->endDate,
-            $this->filters['vehicle_id'] ?? null
-        );
-
-        $headings = [];
-        
-        // Empty headings for summary section
-        for ($i = 0; $i < $this->getSummaryRowCount($data); $i++) {
-            $headings[] = [];
-        }
-
-        // Headers for detailed maintenance records
-        $headings[] = [
-            'Véhicule',
-            'Type de maintenance',
-            'Responsable',
-            'Téléphone responsable',
-            'Garage',
-            'Lieu',
-            'Statut',
-            'Motif',
-            'Description',
-            'Date début',
-            'Date début probable',
-            'Date fin',
-            'Date fin probable',
-            'Coût',
-            'Durée',
-            'Description maintenance'
-        ];
-
-        return $headings;
-    }
-
-    public function styles(Worksheet $sheet)
-    {
-        $data = $this->reportsService->getMaintenanceReport(
-            $this->companyAccountId,
-            $this->startDate,
-            $this->endDate,
-            $this->filters['vehicle_id'] ?? null
-        );
-
-        $summaryRowCount = $this->getSummaryRowCount($data);
-        $headerRow = $summaryRowCount + 1;
-        $dataStartRow = $headerRow + 1;
-        $lastDataRow = $dataStartRow + ($data['maintenance_records']->count() ?? 0) - 1;
-
         return [
-            // Title styles
-            'A1' => [
-                'font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => '1F4E79']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E7F3FF']],
-                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
-            ],
-            
-            // Summary section headers
-            'A8' => [
-                'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1F4E79']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E7F3FF']],
-            ],
-            
-            // Vehicles needing attention header (if exists)
-            $this->getVehiclesNeedingAttentionHeaderRow($data) => [
-                'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1F4E79']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E7F3FF']],
-            ],
-            
-            // Detailed table title
-            "A{$summaryRowCount}" => [
-                'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1F4E79']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E7F3FF']],
-            ],
+            AfterSheet::class => function (AfterSheet $event) {
+                $sheet = $event->sheet->getDelegate();
 
-            // Header row style
-            $headerRow => [
-                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '4472C4']],
-                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
-                'borders' => [
-                    'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '000000']]
-                ]
-            ],
+                $currentRow = 1;
 
-            // Data rows alternating colors
-            "{$dataStartRow}:{$lastDataRow}" => [
-                'borders' => [
-                    'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CCCCCC']]
-                ]
-            ]
+                // Title
+                $sheet->setCellValue('A' . $currentRow, 'Rapport de Maintenance');
+                $sheet->mergeCells("A{$currentRow}:P{$currentRow}");
+                $sheet->getStyle('A' . $currentRow)->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => '1F4E79']],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E7F3FF']],
+                    'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'C7D2FE']]],
+                ]);
+                $sheet->getRowDimension($currentRow)->setRowHeight(28);
+                $currentRow += 2;
+
+                // Date range + generated at
+                $sheet->setCellValue('A' . $currentRow, 'Période: ' . $this->getDateRangeText());
+                $sheet->setCellValue('L' . $currentRow, 'Généré le: ' . Carbon::now()->format('d/m/Y à H:i'));
+                $sheet->getStyle('A' . $currentRow)->getFont()->setBold(true);
+                $sheet->getStyle('L' . $currentRow)->getFont()->setItalic(true);
+                $currentRow += 2;
+
+                // Fetch data - ONLY ONCE
+                $data = $this->reportsService->getMaintenanceReport(
+                    $this->companyAccountId,
+                    $this->startDate,
+                    $this->endDate,
+                    $this->filters['vehicle_id'] ?? null
+                );
+
+                // Section: Résumé des maintenances (summary metrics)
+                $sheet->setCellValue('A' . $currentRow, 'Résumé des maintenances');
+                $sheet->mergeCells("A{$currentRow}:D{$currentRow}");
+                $sheet->getStyle('A' . $currentRow)->applyFromArray($this->sectionTitleStyle());
+                $currentRow += 1;
+                
+                $summaryMetrics = [
+                    ['Coût total de maintenance', $this->excelService->formatCurrency($data['total_cost'])],
+                    ['Temps d\'immobilisation total', $data['total_downtime_hours'] . ' heures'],
+                    ['Nombre total d\'interventions', $data['total_interventions']],
+                    ['Coût moyen par intervention', $this->excelService->formatCurrency($data['average_cost_per_intervention'])],
+                ];
+                
+                $summaryStart = $currentRow;
+                foreach ($summaryMetrics as $metric) {
+                    $sheet->setCellValue('A' . $currentRow, $metric[0]);
+                    $sheet->setCellValue('C' . $currentRow, $metric[1]);
+                    $currentRow++;
+                }
+                $this->applyTableStyle($sheet, "A{$summaryStart}:C" . ($currentRow - 1));
+                $currentRow += 1;
+
+                // Section: Top interventions
+                if ($data['top_interventions']->isNotEmpty()) {
+                    $sheet->setCellValue('A' . $currentRow, 'Top interventions');
+                    $sheet->mergeCells("A{$currentRow}:C{$currentRow}");
+                    $sheet->getStyle('A' . $currentRow)->applyFromArray($this->sectionTitleStyle());
+                    $currentRow += 1;
+                    
+                    // Headers
+                    $sheet->setCellValue('A' . $currentRow, 'Type d\'intervention');
+                    $sheet->setCellValue('B' . $currentRow, 'Nombre');
+                    $sheet->getStyle("A{$currentRow}:B{$currentRow}")->applyFromArray($this->tableHeaderStyle());
+                    $currentRow += 1;
+                    
+                    $topStart = $currentRow;
+                    foreach ($data['top_interventions'] as $type => $count) {
+                        $sheet->setCellValue('A' . $currentRow, $type ?: 'Non spécifié');
+                        $sheet->setCellValue('B' . $currentRow, $count);
+                        $currentRow++;
+                    }
+                    if ($currentRow > $topStart) {
+                        $this->applyTableStyle($sheet, "A{$topStart}:B" . ($currentRow - 1));
+                    }
+                    $currentRow += 1;
+                }
+
+                // Section: Véhicules nécessitant une attention
+                if ($data['vehicles_needing_attention']->isNotEmpty()) {
+                    $sheet->setCellValue('A' . $currentRow, 'Véhicules nécessitant une attention');
+                    $sheet->mergeCells("A{$currentRow}:B{$currentRow}");
+                    $sheet->getStyle('A' . $currentRow)->applyFromArray($this->sectionTitleStyle());
+                    $currentRow += 1;
+                    
+                    $sheet->setCellValue('A' . $currentRow, 'Véhicule');
+                    $sheet->setCellValue('B' . $currentRow, 'Raison');
+                    $sheet->getStyle("A{$currentRow}:B{$currentRow}")->applyFromArray($this->tableHeaderStyle());
+                    $currentRow += 1;
+                    
+                    $attentionStart = $currentRow;
+                    foreach ($data['vehicles_needing_attention'] as $vehicle) {
+                        $sheet->setCellValue('A' . $currentRow, $vehicle->plate_number ?? ($vehicle->brand . ' ' . $vehicle->model));
+                        $sheet->setCellValue('B' . $currentRow, 'Maintenance programmée');
+                        $currentRow++;
+                    }
+                    if ($currentRow > $attentionStart) {
+                        $this->applyTableStyle($sheet, "A{$attentionStart}:B" . ($currentRow - 1));
+                    }
+                    $currentRow += 1;
+                }
+
+                // Section: Détails des maintenances
+                if ($data['maintenance_records']->isNotEmpty()) {
+                    $sheet->setCellValue('A' . $currentRow, 'Détails des maintenances');
+                    $sheet->mergeCells("A{$currentRow}:P{$currentRow}");
+                    $sheet->getStyle('A' . $currentRow)->applyFromArray($this->sectionTitleStyle());
+                    $currentRow += 1;
+                    
+                    // Headers
+                    $detailHeaders = [
+                        'Véhicule', 'Type de maintenance', 'Responsable', 'Téléphone responsable',
+                        'Garage', 'Lieu', 'Statut', 'Motif', 'Description',
+                        'Date début', 'Date début probable', 'Date fin', 'Date fin probable',
+                        'Coût', 'Durée', 'Description maintenance'
+                    ];
+                    
+                    $sheet->fromArray([$detailHeaders], null, 'A' . $currentRow);
+                    $headerRow = $currentRow;
+                    $sheet->getStyle("A{$headerRow}:P{$headerRow}")->applyFromArray($this->tableHeaderStyle());
+                    $currentRow += 1;
+                    
+                    $detailStart = $currentRow;
+                    foreach ($data['maintenance_records'] as $maintenance) {
+                        $sheet->fromArray([[
+                            $maintenance->vehicle->plate_number ?? ($maintenance->vehicle->brand . ' ' . $maintenance->vehicle->model),
+                            $maintenance->maintenance_type ?? 'Non spécifié',
+                            $maintenance->maintenance_responsable ?? 'Non spécifié',
+                            $maintenance->maintenance_responsable_phone_number ?? 'Non spécifié',
+                            $maintenance->maintenance_garage ?? 'Non spécifié',
+                            $maintenance->maintenance_location ?? 'Non spécifié',
+                            $this->translateStatus($maintenance->status),
+                            $maintenance->motif ?? 'Non spécifié',
+                            $maintenance->description ?? 'Non spécifiée',
+                            $maintenance->maintenance_start_date ? Carbon::parse($maintenance->maintenance_start_date)->format('d/m/Y H:i') : 'Non définie',
+                            $maintenance->maintenance_start_date_probable ? Carbon::parse($maintenance->maintenance_start_date_probable)->format('d/m/Y H:i') : 'Non définie',
+                            $maintenance->maintenance_end_date ? Carbon::parse($maintenance->maintenance_end_date)->format('d/m/Y H:i') : 'Non définie',
+                            $maintenance->maintenance_end_date_probable ? Carbon::parse($maintenance->maintenance_end_date_probable)->format('d/m/Y H:i') : 'Non définie',
+                            $maintenance->maintenance_cost ? $this->excelService->formatCurrency($maintenance->maintenance_cost) : $this->excelService->formatCurrency(0),
+                            $maintenance->duration ? $maintenance->duration . ' heures' : '0 heures',
+                            $maintenance->maintenance_description ?? 'Non spécifiée'
+                        ]], null, 'A' . $currentRow);
+                        $currentRow++;
+                    }
+                    
+                    if ($currentRow > $detailStart) {
+                        $this->applyTableStyle($sheet, "A{$detailStart}:P" . ($currentRow - 1));
+                        // Outline full detail table
+                        $sheet->getStyle("A{$headerRow}:P" . ($currentRow - 1))->applyFromArray([
+                            'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
+                        ]);
+                    }
+                } else {
+                    $sheet->setCellValue('A' . $currentRow, 'Aucune maintenance trouvée pour la période sélectionnée');
+                    $sheet->getStyle('A' . $currentRow)->getFont()->setItalic(true);
+                    $currentRow++;
+                }
+            },
         ];
     }
 
-    public function title(): string
+    private function sectionTitleStyle(): array
     {
-        return 'Maintenance ' . $this->startDate->format('d-m-Y') . ' au ' . $this->endDate->format('d-m-Y');
+        return [
+            'font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => '1F4E79']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EAF2FB']],
+        ];
+    }
+
+    private function tableHeaderStyle(): array
+    {
+        return [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '4472C4']],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '000000']],
+            ],
+        ];
+    }
+
+    private function applyTableStyle(Worksheet $sheet, string $range): void
+    {
+        // Borders for data
+        $sheet->getStyle($range)->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CCCCCC']],
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']],
+            ],
+        ]);
+
+        // Alternating row colors
+        [$start, $end] = explode(':', $range);
+        $startRow = (int) preg_replace('/[^0-9]/', '', $start);
+        $endRow = (int) preg_replace('/[^0-9]/', '', $end);
+        for ($r = $startRow; $r <= $endRow; $r++) {
+            if ((($r - $startRow) % 2) === 1) {
+                $endCol = preg_replace('/[0-9]/', '', explode(':', $range)[1]);
+                $sheet->getStyle("A{$r}:{$endCol}{$r}")
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('F8FAFF');
+            }
+        }
     }
 
     private function translateStatus(?string $status): string
@@ -215,29 +259,10 @@ class MaintenanceExport implements FromCollection, WithHeadings, WithStyles, Wit
         };
     }
 
-    private function getSummaryRowCount($data): int
+    private function getDateRangeText(): string
     {
-        $count = 8; // Base summary rows + top interventions header
-        $count += $data['top_interventions']->count(); // Top interventions data
-        $count += 1; // Empty row after top interventions
-        
-        if ($data['vehicles_needing_attention']->isNotEmpty()) {
-            $count += 2; // Header + column headers
-            $count += $data['vehicles_needing_attention']->count(); // Data rows
-            $count += 1; // Empty row
-        }
-        
-        $count += 2; // Detailed table title + empty row
-        
-        return $count;
-    }
-
-    private function getVehiclesNeedingAttentionHeaderRow($data): string
-    {
-        $baseCount = 12; // Up to after top interventions
-        if ($data['vehicles_needing_attention']->isNotEmpty()) {
-            return "A{$baseCount}";
-        }
-        return "A1"; // Fallback if not exists
+        $from = $this->startDate->format('d/m/Y');
+        $to = $this->endDate->format('d/m/Y');
+        return "Du {$from} au {$to}";
     }
 }

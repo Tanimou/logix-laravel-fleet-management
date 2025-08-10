@@ -872,55 +872,53 @@ class AdvancedReportsService
 
     private function getManagerPerspectiveProfitability(Vehicle $vehicle, Carbon $startDate, Carbon $endDate): array
     {
-        
-        
-        // Get company contract type to determine cost calculation
-        $companyAccount = $vehicle->companyAccount ?? null;
-        $contractType = $companyAccount && $companyAccount->company 
-            ? $companyAccount->company->contract_type 
+        $contractType = ($vehicle->companyAccount && $vehicle->companyAccount->company)
+            ? $vehicle->companyAccount->company->contract_type
             : null;
-        
-        
-            // Calcul des charges
+
+        // Costs
         $maintenanceCost = VehicleMaintenance::where('vehicle_id', $vehicle->id)
             ->whereBetween('maintenance_start_date', [$startDate, $endDate])
             ->sum('maintenance_cost') ?? 0;
-        
-        $fuelCost = $this->calculateFuelCost($vehicle->id, $startDate, $endDate);
-        
-        // Calculate leasing cost based on contract type
-        $leasingCost = 0;
-        if ($contractType === ContractTypeEnum::LEASING) {
-            // For leasing contracts, include leasing cost if vehicle has an active leasing contract
-            if ($vehicle->leasingContract && $vehicle->leasingContract->start_date <= now() && $vehicle->leasingContract->end_date >= now()) {
-                $leasingCost = $this->calculateLeasingCost($vehicle, $startDate, $endDate);
-            }
-        }
-        // For management contracts, leasing cost remains 0
-        
-        // Calculate total charges based on contract type
-        if ($contractType === ContractTypeEnum::LEASING) {
-            $totalCharges = $maintenanceCost + $fuelCost + $leasingCost;
-            $revenue = RentPayment::where('leasing_contract_id', $vehicle->leasingContract->id)
-            ->whereBetween('paid_at', [$startDate, $endDate])
-            ->sum('amount_paid') ?? 0;
-        } else {
-            // Management contract or other: only maintenance + fuel
-            $totalCharges = $maintenanceCost + $fuelCost;
-            $revenue = DriverPayment::where('vehicle_id', $vehicle->id)
-            ->whereBetween('payment_date', [$startDate, $endDate])
-            ->sum('pay_amount') ?? 0;
-        }
-        
-        $netResult = $revenue - $totalCharges;
-        
-        $distance = VehicleGpsData::where('vehicle', $vehicle->id)
-            ->whereBetween('gps_time', [$startDate, $endDate])
-            ->sum('odometer') ?? 0;
 
-        // Protection contre la division par zéro
-        $costPerKm = $distance > 0 ? $totalCharges / $distance : 0;
-        
+        $fuelCost = $this->calculateFuelCost($vehicle->id, $startDate, $endDate);
+
+        // Revenue and leasing cost depend on contract type
+        $leasingCost = 0.0;
+        $revenue = 0.0;
+
+        if ($contractType === ContractTypeEnum::LEASING) {
+            $leasingContract = $vehicle->leasingContract;
+
+            // Compute only if a leasing contract exists and overlaps the period
+            if ($leasingContract) {
+                $contractStart = Carbon::parse($leasingContract->start_date);
+                $contractEnd = Carbon::parse($leasingContract->end_date);
+
+                $overlaps = $contractStart->lte($endDate) && $contractEnd->gte($startDate);
+
+                if ($overlaps) {
+                    $leasingCost = $this->calculateLeasingCost($vehicle, $startDate, $endDate);
+
+                    $revenue = RentPayment::where('leasing_contract_id', $leasingContract->id)
+                        ->whereBetween('paid_at', [$startDate, $endDate])
+                        ->sum('amount_paid') ?? 0.0;
+                }
+            }
+        } else {
+            $revenue = DriverPayment::where('vehicle_id', $vehicle->id)
+                ->whereBetween('payment_date', [$startDate, $endDate])
+                ->sum('pay_amount') ?? 0.0;
+
+            $totalCharges = $maintenanceCost + $fuelCost;
+        }
+
+        // Use GPS odometer min/max difference
+        $distance = $this->calculateVehicleDistanceFromGPS($vehicle->id, $startDate, $endDate);
+
+        $netResult = $revenue - $totalCharges;
+        $costPerKm = $distance > 0 ? $totalCharges / $distance : 0.0;
+
         return [
             'perspective' => 'manager',
             'vehicle' => $vehicle,
@@ -932,8 +930,8 @@ class AdvancedReportsService
             'breakdown' => [
                 'maintenance_cost' => $maintenanceCost,
                 'fuel_cost' => $fuelCost,
-                'leasing_cost' => $leasingCost
-            ]
+                'leasing_cost' => $leasingCost,
+            ],
         ];
     }
 

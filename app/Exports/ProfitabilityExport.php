@@ -52,51 +52,58 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
                     'manager'
                 );
                 
+                // Manager perspective expected keys:
+                // gross_revenue, total_charges, net_result, cost_per_km, contract_type, breakdown[maintenance_cost,fuel_cost,leasing_cost]
+                $grossRevenue = $profitabilityData['gross_revenue'] ?? 0;
+                $totalCharges = $profitabilityData['total_charges'] ?? 0;
+                $netResult = $profitabilityData['net_result'] ?? ($grossRevenue - $totalCharges);
+                $costPerKm = $profitabilityData['cost_per_km'] ?? 0;
+                $contractType = $profitabilityData['contract_type'] ?? null;
+                $maintenance = $profitabilityData['breakdown']['maintenance_cost'] ?? 0;
+                $fuel = $profitabilityData['breakdown']['fuel_cost'] ?? 0;
+                $leasing = $profitabilityData['breakdown']['leasing_cost'] ?? 0;
+                $estimatedDistance = ($costPerKm > 0) ? ($totalCharges / $costPerKm) : 0;
+
+                // Normalize contract type to string
+                if (is_object($contractType)) {
+                    $contractType = property_exists($contractType, 'value') ? $contractType->value : (string) $contractType;
+                }
+
                 $vehicleData[] = [
                     'vehicle_info' => [
-                        'license_plate' => $vehicle->license_plate,
+                        'license_plate' => $vehicle->license_plate ?? ($vehicle->plate_number ?? ($vehicle->temporary_plate_number ?? 'N/A')),
                         'brand' => $vehicle->brand,
                         'model' => $vehicle->model
                     ],
-                    'total_revenue' => $profitabilityData['total_revenue'] ?? 0,
-                    'fuel_cost' => $profitabilityData['fuel_cost'] ?? 0,
-                    'maintenance_cost' => $profitabilityData['maintenance_cost'] ?? 0,
-                    'insurance_cost' => $profitabilityData['insurance_cost'] ?? 0,
-                    'depreciation_cost' => $profitabilityData['depreciation_cost'] ?? 0,
-                    'other_costs' => $profitabilityData['other_costs'] ?? 0,
-                    'total_costs' => $profitabilityData['total_costs'] ?? 0,
-                    'gross_profit' => $profitabilityData['gross_profit'] ?? 0,
-                    'profit_margin' => $profitabilityData['profit_margin'] ?? 0,
-                    'roi' => $profitabilityData['roi'] ?? 0,
-                    'revenue_per_km' => $profitabilityData['revenue_per_km'] ?? 0,
-                    'cost_per_km' => $profitabilityData['cost_per_km'] ?? 0,
-                    'profitability_status' => $profitabilityData['profitability_status'] ?? 'N/A',
-                    'total_distance' => $profitabilityData['total_distance'] ?? 0,
-                    'utilization_rate' => $profitabilityData['utilization_rate'] ?? 0,
+                    'gross_revenue' => $grossRevenue,
+                    'total_charges' => $totalCharges,
+                    'net_result' => $netResult,
+                    'cost_per_km' => $costPerKm,
+                    'maintenance_cost' => $maintenance,
+                    'fuel_cost' => $fuel,
+                    'leasing_cost' => $leasing,
+                    'contract_type' => $contractType ?? 'N/A',
+                    'estimated_distance' => $estimatedDistance,
+                    'is_loss' => $netResult < 0,
                 ];
             } catch (\Exception $e) {
                 // Handle vehicles that might not have profitability data
                 $vehicleData[] = [
                     'vehicle_info' => [
-                        'license_plate' => $vehicle->license_plate,
+                        'license_plate' => $vehicle->license_plate ?? ($vehicle->plate_number ?? ($vehicle->temporary_plate_number ?? 'N/A')),
                         'brand' => $vehicle->brand,
                         'model' => $vehicle->model
                     ],
-                    'total_revenue' => 0,
-                    'fuel_cost' => 0,
-                    'maintenance_cost' => 0,
-                    'insurance_cost' => 0,
-                    'depreciation_cost' => 0,
-                    'other_costs' => 0,
-                    'total_costs' => 0,
-                    'gross_profit' => 0,
-                    'profit_margin' => 0,
-                    'roi' => 0,
-                    'revenue_per_km' => 0,
+                    'gross_revenue' => 0,
+                    'total_charges' => 0,
+                    'net_result' => 0,
                     'cost_per_km' => 0,
-                    'profitability_status' => 'Données non disponibles',
-                    'total_distance' => 0,
-                    'utilization_rate' => 0,
+                    'maintenance_cost' => 0,
+                    'fuel_cost' => 0,
+                    'leasing_cost' => 0,
+                    'contract_type' => 'N/A',
+                    'estimated_distance' => 0,
+                    'is_loss' => false,
                 ];
             }
         }
@@ -105,21 +112,15 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
             return [
                 'Véhicule' => $vehicle['vehicle_info']['license_plate'] ?? 'N/A',
                 'Marque/Modèle' => ($vehicle['vehicle_info']['brand'] ?? '') . ' ' . ($vehicle['vehicle_info']['model'] ?? ''),
-                'Revenus Totaux' => $this->excelService->formatCurrency($vehicle['total_revenue'] ?? 0),
-                'Coût Carburant' => $this->excelService->formatCurrency($vehicle['fuel_cost'] ?? 0),
-                'Coût Maintenance' => $this->excelService->formatCurrency($vehicle['maintenance_cost'] ?? 0),
-                'Coût Assurance' => $this->excelService->formatCurrency($vehicle['insurance_cost'] ?? 0),
-                'Coût Amortissement' => $this->excelService->formatCurrency($vehicle['depreciation_cost'] ?? 0),
-                'Autres Coûts' => $this->excelService->formatCurrency($vehicle['other_costs'] ?? 0),
-                'Coûts Totaux' => $this->excelService->formatCurrency($vehicle['total_costs'] ?? 0),
-                'Bénéfice Brut' => $this->excelService->formatCurrency($vehicle['gross_profit'] ?? 0),
-                'Marge Bénéficiaire (%)' => $this->excelService->formatNumber($vehicle['profit_margin'] ?? 0, 2),
-                'ROI (%)' => $this->excelService->formatNumber($vehicle['roi'] ?? 0, 2),
-                'Revenus par km' => $this->excelService->formatCurrency($vehicle['revenue_per_km'] ?? 0),
+                'Revenus bruts' => $this->excelService->formatCurrency($vehicle['gross_revenue'] ?? 0),
+                'Charges totales' => $this->excelService->formatCurrency($vehicle['total_charges'] ?? 0),
+                'Résultat net' => $this->excelService->formatCurrency($vehicle['net_result'] ?? 0),
                 'Coût par km' => $this->excelService->formatCurrency($vehicle['cost_per_km'] ?? 0),
-                'Rentabilité' => $vehicle['profitability_status'] ?? 'N/A',
-                'Distance (km)' => $this->excelService->formatNumber($vehicle['total_distance'] ?? 0, 0),
-                'Utilisation (%)' => $this->excelService->formatNumber($vehicle['utilization_rate'] ?? 0, 1)
+                'Maintenance' => $this->excelService->formatCurrency($vehicle['maintenance_cost'] ?? 0),
+                'Carburant' => $this->excelService->formatCurrency($vehicle['fuel_cost'] ?? 0),
+                'Leasing' => $this->excelService->formatCurrency($vehicle['leasing_cost'] ?? 0),
+                'Type de contrat' => (string) ($vehicle['contract_type'] ?? 'N/A'),
+                'En perte ?' => ($vehicle['is_loss'] ?? false) ? 'Oui' : 'Non',
             ];
         });
     }
@@ -129,21 +130,15 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
         return [
             'Véhicule',
             'Marque/Modèle',
-            'Revenus Totaux',
-            'Coût Carburant',
-            'Coût Maintenance',
-            'Coût Assurance',
-            'Coût Amortissement',
-            'Autres Coûts',
-            'Coûts Totaux',
-            'Bénéfice Brut',
-            'Marge Bénéficiaire (%)',
-            'ROI (%)',
-            'Revenus par km',
+            'Revenus bruts',
+            'Charges totales',
+            'Résultat net',
             'Coût par km',
-            'Rentabilité',
-            'Distance (km)',
-            'Utilisation (%)'
+            'Maintenance',
+            'Carburant',
+            'Leasing',
+            'Type de contrat',
+            'En perte ?'
         ];
     }
 
@@ -156,8 +151,8 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
     {
         $this->addReportHeader($sheet);
         
-        // Style headers
-        $headerRange = 'A' . $this->headerRow . ':Q' . $this->headerRow;
+    // Style headers (11 columns A..K)
+    $headerRange = 'A' . $this->headerRow . ':K' . $this->headerRow;
         $sheet->getStyle($headerRange)->applyFromArray([
             'font' => [
                 'bold' => true,
@@ -181,11 +176,11 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
         ]);
 
         // Style data rows
-        $dataStartRow = $this->headerRow + 1;
-        $dataEndRow = $this->headerRow + $this->collection()->count();
+    $dataStartRow = $this->headerRow + 1;
+    $dataEndRow = $this->headerRow + $this->collection()->count();
         
         if ($dataEndRow >= $dataStartRow) {
-            $dataRange = 'A' . $dataStartRow . ':Q' . $dataEndRow;
+            $dataRange = 'A' . $dataStartRow . ':K' . $dataEndRow;
             $sheet->getStyle($dataRange)->applyFromArray([
                 'borders' => [
                     'allBorders' => [
@@ -197,6 +192,19 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
                     'vertical' => Alignment::VERTICAL_CENTER
                 ]
             ]);
+            // Outline full data table
+            $sheet->getStyle('A' . $this->headerRow . ':K' . $dataEndRow)->applyFromArray([
+                'borders' => [
+                    'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'CBD5E1']]
+                ]
+            ]);
+            // Zebra stripes for better readability
+            for ($r = $dataStartRow; $r <= $dataEndRow; $r++) {
+                if ($r % 2 === 0) {
+                    $sheet->getStyle('A' . $r . ':K' . $r)
+                        ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FAFAFA');
+                }
+            }
         }
 
         $sheet->getRowDimension($this->headerRow)->setRowHeight(25);
@@ -210,7 +218,7 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
 
         // Main title
         $sheet->setCellValue('A' . $currentRow, 'Rapport de Rentabilité');
-        $sheet->mergeCells('A' . $currentRow . ':Q' . $currentRow);
+    $sheet->mergeCells('A' . $currentRow . ':K' . $currentRow);
         $sheet->getStyle('A' . $currentRow)->applyFromArray([
             'font' => [
                 'bold' => true,
@@ -242,73 +250,232 @@ class ProfitabilityExport implements FromCollection, WithHeadings, WithStyles, W
         $sheet->getStyle('A' . $currentRow)->getFont()->setItalic(true);
         $currentRow += 2;
 
-        // Summary - Calculate from vehicles data
+        // Build fleet-wide stats matching the Blade sections (manager perspective)
         $vehicles = \App\Models\Vehicle::where('company_account_id', $this->companyAccountId)->get();
-        $totalRevenue = 0;
-        $totalCosts = 0;
-        $totalProfit = 0;
-        $profitableVehicles = 0;
-        $totalProfitMargin = 0;
-        $totalROI = 0;
-        $vehicleCount = 0;
-        
-        foreach ($vehicles as $vehicle) {
+        $sumRevenue = 0.0;
+        $sumCharges = 0.0;
+        $sumNet = 0.0;
+        $sumDistance = 0.0; // estimated from cost_per_km
+        $sumMaintenance = 0.0;
+        $sumFuel = 0.0;
+        $sumLeasing = 0.0;
+        $lossVehicles = [];
+
+        foreach ($vehicles as $v) {
             try {
-                $profitabilityData = $this->reportsService->getVehicleProfitabilityReport(
-                    $vehicle->id, 
-                    $this->startDate, 
-                    $this->endDate, 
-                    'manager'
-                );
-                
-                $totalRevenue += $profitabilityData['total_revenue'] ?? 0;
-                $totalCosts += $profitabilityData['total_costs'] ?? 0;
-                $profit = ($profitabilityData['gross_profit'] ?? 0);
-                $totalProfit += $profit;
-                
-                if ($profit > 0) {
-                    $profitableVehicles++;
+                $data = $this->reportsService->getVehicleProfitabilityReport($v->id, $this->startDate, $this->endDate, 'manager');
+                $gr = $data['gross_revenue'] ?? 0;
+                $tc = $data['total_charges'] ?? 0;
+                $nr = ($data['net_result'] ?? ($gr - $tc));
+                $cpk = $data['cost_per_km'] ?? 0;
+                $dist = $cpk > 0 ? ($tc / $cpk) : 0;
+                $bd = $data['breakdown'] ?? [];
+
+                $sumRevenue += $gr;
+                $sumCharges += $tc;
+                $sumNet += $nr;
+                $sumDistance += $dist;
+                $sumMaintenance += $bd['maintenance_cost'] ?? 0;
+                $sumFuel += $bd['fuel_cost'] ?? 0;
+                $sumLeasing += $bd['leasing_cost'] ?? 0;
+
+                if ($nr < 0) {
+                    $plate = $v->license_plate ?? ($v->plate_number ?? ($v->temporary_plate_number ?? 'N/A'));
+                    $lossVehicles[] = [$plate, $nr];
                 }
-                
-                $totalProfitMargin += $profitabilityData['profit_margin'] ?? 0;
-                $totalROI += $profitabilityData['roi'] ?? 0;
-                $vehicleCount++;
-            } catch (\Exception $e) {
-                $vehicleCount++;
+            } catch (\Throwable $th) {
+                // skip vehicle on error
             }
         }
-        
-        $summary = [
-            'total_revenue' => $totalRevenue,
-            'total_costs' => $totalCosts,
-            'total_profit' => $totalProfit,
-            'avg_profit_margin' => $vehicleCount > 0 ? $totalProfitMargin / $vehicleCount : 0,
-            'avg_roi' => $vehicleCount > 0 ? $totalROI / $vehicleCount : 0,
-            'profitable_vehicles' => $profitableVehicles
+
+        // Spacer
+        $currentRow += 1;
+
+        // 1) Statistiques globales (boxed section)
+        $sectionTitleRow = $currentRow;
+        $sheet->setCellValue('A' . $sectionTitleRow, 'Statistiques globales');
+    $sheet->mergeCells('A' . $sectionTitleRow . ':K' . $sectionTitleRow);
+        $sheet->getStyle('A' . $sectionTitleRow)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E8F1FF']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'B4C6E7']]],
+        ]);
+        $currentRow += 1;
+
+        $statsStart = $currentRow;
+        $stats = [
+            ['Revenus bruts', $this->excelService->formatCurrency($sumRevenue)],
+            ['Charges totales', $this->excelService->formatCurrency($sumCharges)],
+            ['Résultat net', $this->excelService->formatCurrency($sumNet)],
+            ['Coût moyen par km', $this->excelService->formatCurrency($sumDistance > 0 ? ($sumCharges / $sumDistance) : 0)],
         ];
-        
-        if (!empty($summary)) {
-            $sheet->setCellValue('A' . $currentRow, 'Résumé:');
-            $sheet->getStyle('A' . $currentRow)->getFont()->setBold(true);
-            $currentRow += 1;
+        $sheet->fromArray($stats, null, 'A' . $statsStart, true);
+        $statsEndRow = $statsStart + count($stats) - 1;
+        $sheet->getStyle('A' . $statsStart . ':B' . $statsEndRow)->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D0D7E2']],
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'B4C6E7']],
+            ],
+        ]);
+        $sheet->getStyle('A' . $statsStart . ':A' . $statsEndRow)->getFont()->setBold(true);
+        $currentRow = $statsEndRow + 2; // spacer after box
 
-            $summaryItems = [
-                'Revenus totaux' => $this->excelService->formatCurrency($summary['total_revenue'] ?? 0),
-                'Coûts totaux' => $this->excelService->formatCurrency($summary['total_costs'] ?? 0),
-                'Bénéfice total' => $this->excelService->formatCurrency($summary['total_profit'] ?? 0),
-                'Marge moyenne (%)' => $this->excelService->formatNumber($summary['avg_profit_margin'] ?? 0, 2),
-                'ROI moyen (%)' => $this->excelService->formatNumber($summary['avg_roi'] ?? 0, 2),
-                'Véhicules rentables' => $summary['profitable_vehicles'] ?? 0
-            ];
+        // 2) Répartition des coûts (boxed table)
+        $costTitleRow = $currentRow;
+        $sheet->setCellValue('A' . $costTitleRow, '💰 Répartition des coûts par catégorie');
+    $sheet->mergeCells('A' . $costTitleRow . ':K' . $costTitleRow);
+        $sheet->getStyle('A' . $costTitleRow)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FFF7E6']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'F8CBAD']]],
+        ]);
+        $currentRow += 1;
 
-            foreach ($summaryItems as $key => $value) {
-                $sheet->setCellValue('A' . $currentRow, $key . ':');
-                $sheet->setCellValue('B' . $currentRow, $value);
-                $sheet->getStyle('A' . $currentRow)->getFont()->setBold(true);
-                $currentRow += 1;
+        $totalChargesForPct = max($sumCharges, 1);
+        $costHeader = ['Catégorie', 'Montant', 'Part'];
+        $costRows = [
+            ['Maintenance', $this->excelService->formatCurrency($sumMaintenance), number_format(($sumMaintenance / $totalChargesForPct) * 100, 1) . '%'],
+            ['Carburant', $this->excelService->formatCurrency($sumFuel), number_format(($sumFuel / $totalChargesForPct) * 100, 1) . '%'],
+            ['Leasing', $this->excelService->formatCurrency($sumLeasing), number_format(($sumLeasing / $totalChargesForPct) * 100, 1) . '%'],
+        ];
+        $costStart = $currentRow;
+        $sheet->fromArray([$costHeader], null, 'A' . $costStart, true);
+        $sheet->fromArray($costRows, null, 'A' . ($costStart + 1), true);
+        $costEnd = $costStart + count($costRows);
+        // Header styling
+        $sheet->getStyle('A' . $costStart . ':C' . $costStart)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FCE4D6']],
+        ]);
+        // Outline and borders
+        $sheet->getStyle('A' . $costStart . ':C' . $costEnd)->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'F4B183']],
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'F4B183']],
+            ],
+        ]);
+        // Zebra rows inside cost table
+        for ($r = $costStart + 1; $r <= $costEnd; $r++) {
+            if (($r - $costStart) % 2 === 1) {
+                $sheet->getStyle('A' . $r . ':C' . $r)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFF9F2');
             }
-            $currentRow += 1;
         }
+        $currentRow = $costEnd + 2;
+
+        // 3) Synthèse financière (boxed)
+        $synTitle = $currentRow;
+        $sheet->setCellValue('A' . $synTitle, 'Synthèse financière');
+    $sheet->mergeCells('A' . $synTitle . ':K' . $synTitle);
+        $sheet->getStyle('A' . $synTitle)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F5F5F5']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'BFBFBF']]],
+        ]);
+        $currentRow += 1;
+
+        $synStart = $currentRow;
+        $synthese = [
+            ['Revenus', $this->excelService->formatCurrency($sumRevenue)],
+            ['Charges', $this->excelService->formatCurrency($sumCharges)],
+            ['Résultat net', $this->excelService->formatCurrency($sumNet)],
+        ];
+        $sheet->fromArray($synthese, null, 'A' . $synStart, true);
+        $synEnd = $synStart + count($synthese) - 1;
+        $sheet->getStyle('A' . $synStart . ':B' . $synEnd)->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'DDDDDD']],
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'BFBFBF']],
+            ],
+        ]);
+        $sheet->getStyle('A' . $synStart . ':A' . $synEnd)->getFont()->setBold(true);
+        $currentRow = $synEnd + 2;
+
+        // 4) Véhicules en situation de perte (boxed, top 10 by loss)
+        usort($lossVehicles, function($a, $b) { return $a[1] <=> $b[1]; }); // ascending (most negative first)
+        $lossTop = array_slice($lossVehicles, 0, 10);
+        if (!empty($lossTop)) {
+            $lossTitle = $currentRow;
+            $sheet->setCellValue('A' . $lossTitle, '⚠️ Véhicules en situation de perte');
+            $sheet->mergeCells('A' . $lossTitle . ':K' . $lossTitle);
+            $sheet->getStyle('A' . $lossTitle)->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FFECEC']],
+                'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'F4CCCC']]],
+            ]);
+            $currentRow += 1;
+
+            $lossHeaderRow = $currentRow;
+            $sheet->fromArray([['Véhicule', 'Résultat net']], null, 'A' . $lossHeaderRow, true);
+            $sheet->getStyle('A' . $lossHeaderRow . ':B' . $lossHeaderRow)->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FDE9EB']],
+            ]);
+            $lossRowsStart = $lossHeaderRow + 1;
+            $lossRows = array_map(function ($row) { return [$row[0], $this->excelService->formatCurrency($row[1])]; }, $lossTop);
+            $sheet->fromArray($lossRows, null, 'A' . $lossRowsStart, true);
+            $lossEnd = $lossRowsStart + count($lossRows) - 1;
+            $sheet->getStyle('A' . $lossHeaderRow . ':B' . $lossEnd)->applyFromArray([
+                'borders' => [
+                    'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'F4CCCC']],
+                    'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'E06666']],
+                ],
+            ]);
+            $currentRow = $lossEnd + 2;
+        }
+
+        // 5) Recommandations d'optimisation (boxed paragraph)
+        $reco = [];
+        if ($sumNet < 0) {
+            $reco[] = "Résultat net négatif : Réduire les coûts d'exploitation ou augmenter les revenus (révision des tarifs, optimisation des routes).";
+        }
+        if ($sumMaintenance > ($sumRevenue * 0.3)) {
+            $reco[] = "Coûts de maintenance élevés (>30% des revenus) : Mettre en place une maintenance préventive et vérifier l'âge du parc.";
+        }
+        if ($sumLeasing == 0 && $sumFuel > ($sumRevenue * 0.4)) {
+            $reco[] = "Carburant > 40% des revenus : Sensibiliser à l'éco-conduite, contrôler les itinéraires et la consommation.";
+        }
+        $reco[] = "Suivi continu : Ajuster les affectations et planifier les interventions pour maintenir une rentabilité durable.";
+        
+        $recoTitle = $currentRow;
+        $sheet->setCellValue('A' . $recoTitle, '📋 Recommandations d\'optimisation');
+            $sheet->mergeCells('A' . $recoTitle . ':K' . $recoTitle);
+        $sheet->getStyle('A' . $recoTitle)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E6F7FF']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9AD5FF']]],
+        ]);
+        $currentRow += 1;
+
+        $recoStart = $currentRow;
+        if (empty($reco)) {
+            $reco[] = "Aucune recommandation spécifique pour cette période.";
+        }
+        foreach ($reco as $i => $line) {
+            $row = $recoStart + $i;
+            $sheet->setCellValue('A' . $row, '• ' . $line);
+            $sheet->mergeCells('A' . $row . ':K' . $row);
+            $sheet->getStyle('A' . $row)->getAlignment()->setWrapText(true);
+        }
+        $recoEnd = $recoStart + count($reco) - 1;
+        $sheet->getStyle('A' . $recoStart . ':J' . $recoEnd)->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'B7E3FF']],
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '7EC8FF']],
+            ],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F5FBFF']],
+        ]);
+        $currentRow = $recoEnd + 3; // Add extra spacing before the main data table
+
+        // Add main data table title
+        $sheet->setCellValue('A' . $currentRow, 'Détails par véhicule');
+        $sheet->mergeCells('A' . $currentRow . ':K' . $currentRow);
+        $sheet->getStyle('A' . $currentRow)->applyFromArray([
+            'font' => ['bold' => true, 'size' => 14],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F8F9FA']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'DEE2E6']]],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+        $currentRow += 2;
 
         $this->headerRow = $currentRow;
     }

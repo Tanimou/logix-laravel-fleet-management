@@ -110,7 +110,7 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
         ]);
         $currentRow += 2;
 
-        // Table headers - exact match to web interface
+    // Table headers - exact match to web interface
         $headers = ['Conducteur', 'Score Global', 'Sécurité', 'Productivité', 'Rendement énergétique', 'Trajets', 'Incidents', 'Revenu (FCFA)'];
         $headerRow = $currentRow;
         
@@ -177,6 +177,15 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
                     'vertical' => Alignment::VERTICAL_CENTER
                 ]
             ]);
+            // Outline around the full table
+            $sheet->getStyle('A' . $headerRow . ':H' . $dataEndRow)->applyFromArray([
+                'borders' => [
+                    'outline' => [
+                        'borderStyle' => Border::BORDER_MEDIUM,
+                        'color' => ['rgb' => 'CBD5E1']
+                    ]
+                ]
+            ]);
             
             // Style individual columns
             $sheet->getStyle('A' . $dataStartRow . ':A' . $dataEndRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
@@ -195,8 +204,8 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
 
         $currentRow += 2;
 
-        // Add summary section
-        $this->addSummarySection($sheet, $data, $currentRow);
+    // Add summary section
+    $this->addSummarySection($sheet, $data, $currentRow);
 
         // Auto-size columns
         foreach (range('A', 'H') as $col) {
@@ -269,7 +278,7 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
         ]);
         $currentRow += 2;
 
-        // Table headers for alerts
+    // Table headers for alerts
         $alertHeaders = [
             'Conducteur', 
             'Limite de vitesse', 
@@ -347,6 +356,15 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
                     'vertical' => Alignment::VERTICAL_CENTER
                 ]
             ]);
+            // Outline around the alerts table
+            $sheet->getStyle('A' . $headerRow . ':H' . $dataEndRow)->applyFromArray([
+                'borders' => [
+                    'outline' => [
+                        'borderStyle' => Border::BORDER_MEDIUM,
+                        'color' => ['rgb' => 'D1D5DB']
+                    ]
+                ]
+            ]);
             
             // Style individual columns
             $sheet->getStyle('A' . $dataStartRow . ':A' . $dataEndRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
@@ -379,22 +397,21 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
             }
         }
 
-        $currentRow += 3; // Add spacing after alerts table
+    $currentRow += 3; // Add spacing after alerts table
         return true;
     }
 
     private function addSummarySection($sheet, $data, &$currentRow)
     {
-        // Summary title
+        // Summary title (boxed section title)
         $sheet->setCellValue('A' . $currentRow, 'Résumé Général');
+        $sheet->mergeCells('A' . $currentRow . ':H' . $currentRow);
         $sheet->getStyle('A' . $currentRow)->applyFromArray([
-            'font' => [
-                'bold' => true,
-                'size' => 14,
-                'color' => ['rgb' => '1F2937']
-            ]
+            'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1F2937']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F3F4F6']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'D1D5DB']]],
         ]);
-        $currentRow += 2;
+        $currentRow += 1;
 
         // Calculate totals from driver data
         $totalDrivers = count($data['drivers']);
@@ -421,6 +438,7 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
             ['Taux de performance élevée', number_format($totalDrivers > 0 ? (($totalDrivers - $driversNeedingAttention) / $totalDrivers) * 100 : 0, 1) . '%']
         ];
 
+        $metricsStart = $currentRow;
         foreach ($metrics as $metric) {
             $sheet->setCellValue('A' . $currentRow, $metric[0]);
             $sheet->setCellValue('B' . $currentRow, $metric[1]);
@@ -430,6 +448,14 @@ class DriverPerformanceExport implements FromCollection, WithHeadings, WithStyle
             
             $currentRow++;
         }
+        $metricsEnd = $currentRow - 1;
+        // Box the metrics grid
+        $sheet->getStyle('A' . $metricsStart . ':B' . $metricsEnd)->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E5E7EB']],
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']],
+            ],
+        ]);
 
         $currentRow += 2;
 

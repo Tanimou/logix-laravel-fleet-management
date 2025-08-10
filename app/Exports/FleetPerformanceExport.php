@@ -148,9 +148,7 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
             ]
         ]);
         $sheet->getRowDimension($headerRow)->setRowHeight(30);
-        $currentRow++;
-
-        // Add vehicle data rows
+        $currentRow++;        // Add vehicle data rows
         $dataStartRow = $currentRow;
         
         foreach ($vehicleDetails as $vehicle) {
@@ -181,6 +179,12 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
                     ]
                 ]
             ]);
+            // Outline full table area
+            $sheet->getStyle('A' . $headerRow . ':F' . $dataEndRow)->applyFromArray([
+                'borders' => [
+                    'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'CBD5E1']]
+                ]
+            ]);
 
             // Alternate row colors like web interface
             for ($row = $dataStartRow; $row <= $dataEndRow; $row++) {
@@ -196,7 +200,7 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
             }
         }
 
-        // Add summary totals row (like web interface)
+    // Add summary totals row (like web interface)
         $currentRow += 1;
         $totalRow = $currentRow;
         $sheet->setCellValue('A' . $totalRow, 'Total (' . count($vehicleDetails) . ' véhicules)');
@@ -214,7 +218,7 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
         $sheet->setCellValue('E' . $totalRow, number_format($avgDowntime, 2, ',', ' ') . 'h moy.');
         $sheet->setCellValue('F' . $totalRow, $activeCount . ' actifs');
         
-        // Style totals row
+        // Style totals row and outline
         $sheet->getStyle('A' . $totalRow . ':F' . $totalRow)->applyFromArray([
             'font' => [
                 'bold' => true,
@@ -236,6 +240,11 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
                 ]
             ]
         ]);
+        $sheet->getStyle('A' . ($totalRow - 1) . ':F' . $totalRow)->applyFromArray([
+            'borders' => [
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]
+            ]
+        ]);
         $sheet->getRowDimension($totalRow)->setRowHeight(30);
         $currentRow += 3;
 
@@ -252,16 +261,15 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
 
     private function addSummarySection($sheet, $data, $vehicleDetails, &$currentRow)
     {
-        // Summary title
+        // Summary title (boxed section)
         $sheet->setCellValue('A' . $currentRow, 'Résumé Général');
+        $sheet->mergeCells('A' . $currentRow . ':F' . $currentRow);
         $sheet->getStyle('A' . $currentRow)->applyFromArray([
-            'font' => [
-                'bold' => true,
-                'size' => 14,
-                'color' => ['rgb' => '374151']
-            ]
+            'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '374151']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EEF2FF']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'C7D2FE']]],
         ]);
-        $currentRow += 2;
+        $currentRow += 1;
 
         // Calculate accurate totals from all vehicle details
         $totalVehicles = count($vehicleDetails);
@@ -289,7 +297,8 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
             ['Véhicules nécessitant attention', number_format($vehiclesNeedingAttention, 0, ',', ' ')]
         ];
 
-        foreach ($metrics as $metric) {
+    $metricsStart = $currentRow;
+    foreach ($metrics as $metric) {
             $sheet->setCellValue('A' . $currentRow, $metric[0]);
             $sheet->setCellValue('C' . $currentRow, $metric[1]);
             
@@ -305,17 +314,23 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
             
             $currentRow++;
         }
+        $metricsEnd = $currentRow - 1;
+        $sheet->getStyle('A' . $metricsStart . ':C' . $metricsEnd)->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E5E7EB']],
+                'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']],
+            ],
+        ]);
 
         $currentRow += 2;
 
         // Performance insights
         $sheet->setCellValue('A' . $currentRow, 'Analyses et Recommandations');
+        $sheet->mergeCells('A' . $currentRow . ':F' . $currentRow);
         $sheet->getStyle('A' . $currentRow)->applyFromArray([
-            'font' => [
-                'bold' => true,
-                'size' => 12,
-                'color' => ['rgb' => '374151']
-            ]
+            'font' => ['bold' => true, 'size' => 12, 'color' => ['rgb' => '374151']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'ECFEFF']],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => 'A5F3FC']]],
         ]);
         $currentRow += 1;
 
@@ -325,14 +340,26 @@ class FleetPerformanceExport implements FromCollection, WithHeadings, WithStyles
             'average_performance' => $avgPerformance,
             'vehicles_needing_attention' => $vehiclesNeedingAttention
         ]);
+        $insightsStart = $currentRow;
         foreach ($insights as $insight) {
             $sheet->setCellValue('A' . $currentRow, '• ' . $insight);
+            $sheet->mergeCells('A' . $currentRow . ':F' . $currentRow);
             $sheet->getStyle('A' . $currentRow)->applyFromArray([
                 'font' => ['size' => 10],
                 'alignment' => ['wrapText' => true]
             ]);
             $sheet->getRowDimension($currentRow)->setRowHeight(-1);
             $currentRow++;
+        }
+        $insightsEnd = $currentRow - 1;
+        if ($insightsEnd >= $insightsStart) {
+            $sheet->getStyle('A' . $insightsStart . ':F' . $insightsEnd)->applyFromArray([
+                'borders' => [
+                    'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'BAE6FD']],
+                    'outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '7DD3FC']],
+                ],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F0FDFA']],
+            ]);
         }
 
         // Footer
