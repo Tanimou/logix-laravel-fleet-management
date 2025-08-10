@@ -4,6 +4,8 @@ namespace App\Filament\User\Resources\AdvancedReportsResource\Pages;
 
 use App\Filament\User\Resources\AdvancedReportsResource;
 use App\Services\AdvancedReportsService;
+use App\Exports\IncidentsSecurityExport;
+use App\Exports\AllReportsExport;
 use Filament\Resources\Pages\Page;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -13,6 +15,7 @@ use Carbon\Carbon;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
+use Maatwebsite\Excel\Facades\Excel;
 
 class IncidentsSecurityReport extends Page implements HasForms
 {
@@ -89,6 +92,20 @@ class IncidentsSecurityReport extends Page implements HasForms
                 ->icon('heroicon-o-shield-exclamation')
                 ->color('success')
                 ->action('generateReport'),
+                
+            Actions\Action::make('excel_export')
+                ->label('Export Excel')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('primary')
+                ->action('exportExcel')
+                ->visible(fn () => $this->reportData !== null),
+                
+            Actions\Action::make('global_export')
+                ->label('Export Tous les Rapports')
+                ->icon('heroicon-o-document-arrow-down')
+                ->color('warning')
+                ->action('exportAllReports')
+                ->visible(fn () => $this->reportData !== null),
         ];
     }
 
@@ -128,5 +145,64 @@ class IncidentsSecurityReport extends Page implements HasForms
     public function getSubheading(): ?string
     {
         return 'Gérer les risques en identifiant et en suivant la résolution des incidents';
+    }
+
+    public function exportExcel()
+    {
+        try {
+            $user = Auth::user();
+            $startDate = Carbon::parse($this->data['start_date']);
+            $endDate = Carbon::parse($this->data['end_date']);
+            $vehicleId = $this->data['vehicle_id'] ?? null;
+            
+            $service = new AdvancedReportsService();
+            $export = new IncidentsSecurityExport(
+                $service,
+                $user->company_account_id,
+                $startDate,
+                $endDate,
+                ['vehicle_id' => $vehicleId]
+            );
+            
+            $filename = "rapport_incidents_securite_" . $startDate->format('Y-m-d') . "_" . $endDate->format('Y-m-d') . ".xlsx";
+            
+            return Excel::download($export, $filename);
+            
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Erreur lors de l\'export Excel')
+                ->body('Une erreur est survenue: ' . $e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
+    public function exportAllReports()
+    {
+        try {
+            $user = Auth::user();
+            $startDate = Carbon::parse($this->data['start_date']);
+            $endDate = Carbon::parse($this->data['end_date']);
+            
+            $service = new AdvancedReportsService();
+            $export = new AllReportsExport(
+                $service,
+                $user->company_account_id,
+                $startDate,
+                $endDate,
+                []
+            );
+            
+            $filename = "tous_rapports_" . $startDate->format('Y-m-d') . "_" . $endDate->format('Y-m-d') . ".xlsx";
+            
+            return Excel::download($export, $filename);
+            
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Erreur lors de l\'export global')
+                ->body('Une erreur est survenue: ' . $e->getMessage())
+                ->danger()
+                ->send();
+        }
     }
 }

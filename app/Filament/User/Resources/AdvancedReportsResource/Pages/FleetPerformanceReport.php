@@ -4,6 +4,9 @@ namespace App\Filament\User\Resources\AdvancedReportsResource\Pages;
 
 use App\Filament\User\Resources\AdvancedReportsResource;
 use App\Services\AdvancedReportsService;
+use App\Exports\FleetPerformanceExport;
+use App\Exports\AllReportsExport;
+use Maatwebsite\Excel\Facades\Excel;
 use Filament\Resources\Pages\Page;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -70,19 +73,14 @@ class FleetPerformanceReport extends Page implements HasForms
                 ->color('success')
                 ->action('generateReport'),
                 
-            Actions\Action::make('export_pdf')
-                ->label('Exporter PDF')
+            Actions\Action::make('export_excel')
+                ->label('Exporter Excel')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('primary')
                 ->visible(fn () => $this->reportData !== null)
-                ->action('exportPdf'),
+                ->action('exportExcel'),
                 
-            Actions\Action::make('export_csv')
-                ->label('Exporter CSV')
-                ->icon('heroicon-o-table-cells')
-                ->color('info')
-                ->visible(fn () => $this->reportData !== null)
-                ->action('exportCsv'),
+            
         ];
     }
 
@@ -136,23 +134,36 @@ class FleetPerformanceReport extends Page implements HasForms
         }
     }
 
-    public function exportPdf(): void
+    public function exportExcel()
     {
-        // Logic pour exporter en PDF
-        Notification::make()
-            ->title('Export PDF en cours de développement...')
-            ->info()
-            ->send();
+        try {
+            $user = Auth::user();
+            $startDate = Carbon::parse($this->data['start_date']);
+            $endDate = Carbon::parse($this->data['end_date']);
+            
+            $service = new AdvancedReportsService();
+            $export = new FleetPerformanceExport(
+                $service,
+                $user->company_account_id,
+                $startDate,
+                $endDate,
+                []
+            );
+            
+            $filename = "rapport_performance_flotte_" . $startDate->format('Y-m-d') . "_" . $endDate->format('Y-m-d') . ".xlsx";
+            
+            return Excel::download($export, $filename);
+            
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Erreur lors de l\'export Excel')
+                ->body('Une erreur est survenue: ' . $e->getMessage())
+                ->danger()
+                ->send();
+        }
     }
 
-    public function exportCsv(): void
-    {
-        // Logic pour exporter en CSV
-        Notification::make()
-            ->title('Export CSV en cours de développement...')
-            ->info()
-            ->send();
-    }
+    
 
     public function getTitle(): string
     {

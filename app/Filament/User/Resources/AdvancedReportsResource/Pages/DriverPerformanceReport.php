@@ -4,6 +4,9 @@ namespace App\Filament\User\Resources\AdvancedReportsResource\Pages;
 
 use App\Filament\User\Resources\AdvancedReportsResource;
 use App\Services\AdvancedReportsService;
+use App\Exports\DriverPerformanceExport;
+use App\Exports\AllReportsExport;
+use Maatwebsite\Excel\Facades\Excel;
 use Filament\Resources\Pages\Page;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -83,12 +86,14 @@ class DriverPerformanceReport extends Page implements HasForms
                 ->color('success')
                 ->action('generateReport'),
                 
-            Actions\Action::make('export_pdf')
-                ->label('Exporter PDF')
+            Actions\Action::make('export_excel')
+                ->label('Exporter Excel')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('primary')
                 ->visible(fn () => $this->reportData !== null)
-                ->action('exportPdf'),
+                ->action('exportExcel'),
+                
+            
         ];
     }
 
@@ -119,13 +124,37 @@ class DriverPerformanceReport extends Page implements HasForms
             ->send();
     }
 
-    public function exportPdf(): void
+    public function exportExcel()
     {
-        Notification::make()
-            ->title('Export PDF en cours de développement...')
-            ->info()
-            ->send();
+        try {
+            $user = Auth::user();
+            $startDate = Carbon::parse($this->data['start_date']);
+            $endDate = Carbon::parse($this->data['end_date']);
+            $driverId = $this->data['driver_id'] ?? null;
+            
+            $service = new AdvancedReportsService();
+            $export = new DriverPerformanceExport(
+                $service,
+                $user->company_account_id,
+                $startDate,
+                $endDate,
+                ['driver_id' => $driverId]
+            );
+            
+            $filename = "rapport_performance_conducteurs_" . $startDate->format('Y-m-d') . "_" . $endDate->format('Y-m-d') . ".xlsx";
+            
+            return Excel::download($export, $filename);
+            
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Erreur lors de l\'export Excel')
+                ->body('Une erreur est survenue: ' . $e->getMessage())
+                ->danger()
+                ->send();
+        }
     }
+
+    
 
     public function getTitle(): string
     {

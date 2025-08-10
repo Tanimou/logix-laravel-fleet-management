@@ -135,28 +135,7 @@ class IncidentParameterResource extends Resource
                     ])
                     ->columnSpanFull(),
 
-                Section::make('Configuration Avancée')
-                    ->description('Paramètres avancés pour la gestion des incidents')
-                    ->schema([
-                        Grid::make(2)
-                            ->schema([
-                                TextInput::make('settings.incident_parameters.notification_frequency')
-                                    ->label('Fréquence de notification (minutes)')
-                                    ->helperText('Délai minimum entre deux notifications du même type')
-                                    ->numeric()
-                                    ->default(30)
-                                    ->minValue(5)
-                                    ->maxValue(1440)
-                                    ->suffix('minutes'),
-
-                                Toggle::make('settings.incident_parameters.auto_escalation')
-                                    ->label('Escalade automatique')
-                                    ->default(false)
-                                    ->helperText('Escalader automatiquement vers les administrateurs'),
-                            ]),
-                    ])
-                    ->columnSpanFull()
-                    ->collapsed(),
+                
             ])
             ->columns(1);
     }

@@ -189,7 +189,8 @@ class AdvancedReportsService
             'vehicles_needing_attention' => $vehiclesNeedingAttention,
             'top_interventions' => $topInterventions,
             'total_interventions' => $maintenances->count(),
-            'average_cost_per_intervention' => $maintenances->count() > 0 ? round($totalCost / $maintenances->count(), 2) : 0
+            'average_cost_per_intervention' => $maintenances->count() > 0 ? round($totalCost / $maintenances->count(), 2) : 0,
+            'maintenance_records' => $maintenances->load('vehicle') // Add the actual maintenance records with vehicle relation
         ];
     }
 
@@ -250,9 +251,11 @@ class AdvancedReportsService
         $fuelData = [];
         
         foreach ($vehicles as $vehicle) {
-            $distance = TripData::where('vehicle', $vehicle->id)
-                ->whereBetween('start_time', [$startDate, $endDate])
-                ->sum('distance') ?? 0;
+            $distance = $this->calculateVehicleDistanceFromGPS(
+                $vehicle->id, 
+                $startDate, 
+                $endDate
+            );
             
             // Simulation de consommation (à remplacer par de vraies données)
             $simulatedFuelLiters = $distance * 0.08; // 8L/100km
@@ -1025,6 +1028,36 @@ class AdvancedReportsService
      */
     private function getVehiclePerformanceDetails(string $companyAccountId, Carbon $startDate, Carbon $endDate, int $page = 1, int $perPage = 10): array
     {
+        $allVehicles = $this->getAllVehiclePerformanceDetails($companyAccountId, $startDate, $endDate);
+        
+        // Implement pagination
+        $totalRecords = count($allVehicles);
+        $totalPages = ceil($totalRecords / $perPage);
+        $currentPage = max(1, min($page, $totalPages));
+        $offset = ($currentPage - 1) * $perPage;
+        
+        $paginatedVehicles = array_slice($allVehicles, $offset, $perPage);
+        
+        return [
+            'data' => $paginatedVehicles,
+            'pagination' => [
+                'current_page' => $currentPage,
+                'total_pages' => $totalPages,
+                'total_records' => $totalRecords,
+                'per_page' => $perPage,
+                'has_previous' => $currentPage > 1,
+                'has_next' => $currentPage < $totalPages,
+                'from' => $offset + 1,
+                'to' => min($offset + $perPage, $totalRecords)
+            ]
+        ];
+    }
+
+    /**
+     * Get all vehicle performance details without pagination (for exports)
+     */
+    public function getAllVehiclePerformanceDetails(string $companyAccountId, Carbon $startDate, Carbon $endDate): array
+    {
         $companyAccount = CompanyAccount::find($companyAccountId);
         $vehicleCategory = $companyAccount ? $companyAccount->company->vehicle_category : null;
         $contractType = $companyAccount && $companyAccount->company ? $companyAccount->company->contract_type : null;
@@ -1107,27 +1140,7 @@ class AdvancedReportsService
             return $b['revenue'] <=> $a['revenue'];
         });
         
-        // Implement pagination
-        $totalRecords = count($vehicleDetails);
-        $totalPages = ceil($totalRecords / $perPage);
-        $currentPage = max(1, min($page, $totalPages));
-        $offset = ($currentPage - 1) * $perPage;
-        
-        $paginatedVehicles = array_slice($vehicleDetails, $offset, $perPage);
-        
-        return [
-            'data' => $paginatedVehicles,
-            'pagination' => [
-                'current_page' => $currentPage,
-                'total_pages' => $totalPages,
-                'total_records' => $totalRecords,
-                'per_page' => $perPage,
-                'has_previous' => $currentPage > 1,
-                'has_next' => $currentPage < $totalPages,
-                'from' => $offset + 1,
-                'to' => min($offset + $perPage, $totalRecords)
-            ]
-        ];
+        return $vehicleDetails;
     }
     
     /**

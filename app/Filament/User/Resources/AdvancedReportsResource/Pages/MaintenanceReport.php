@@ -4,6 +4,8 @@ namespace App\Filament\User\Resources\AdvancedReportsResource\Pages;
 
 use App\Filament\User\Resources\AdvancedReportsResource;
 use App\Services\AdvancedReportsService;
+use App\Exports\MaintenanceExport;
+use App\Exports\AllReportsExport;
 use Filament\Resources\Pages\Page;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -13,6 +15,7 @@ use Carbon\Carbon;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
+use Maatwebsite\Excel\Facades\Excel;
 
 class MaintenanceReport extends Page implements HasForms
 {
@@ -90,12 +93,14 @@ class MaintenanceReport extends Page implements HasForms
                 ->color('success')
                 ->action('generateReport'),
                 
-            Actions\Action::make('export_pdf')
-                ->label('Exporter PDF')
-                ->icon('heroicon-o-document-arrow-down')
+            Actions\Action::make('excel_export')
+                ->label('Export Excel')
+                ->icon('heroicon-o-arrow-down-tray')
                 ->color('primary')
-                ->visible(fn () => $this->reportData !== null)
-                ->action('exportPdf'),
+                ->action('exportExcel')
+                ->visible(fn () => $this->reportData !== null),
+                
+        
         ];
     }
 
@@ -122,13 +127,42 @@ class MaintenanceReport extends Page implements HasForms
             ->send();
     }
 
-    public function exportPdf(): void
+    public function getSubheading(): ?string
     {
-        Notification::make()
-            ->title('Export PDF en cours de développement...')
-            ->info()
-            ->send();
+        return 'Maîtriser les coûts de maintenance et maximiser la disponibilité des véhicules';
     }
+
+    public function exportExcel()
+    {
+        try {
+            $user = Auth::user();
+            $startDate = Carbon::parse($this->data['start_date']);
+            $endDate = Carbon::parse($this->data['end_date']);
+            $vehicleId = $this->data['vehicle_id'] ?? null;
+            
+            $service = new AdvancedReportsService();
+            $export = new MaintenanceExport(
+                $service,
+                $user->company_account_id,
+                $startDate,
+                $endDate,
+                ['vehicle_id' => $vehicleId]
+            );
+            
+            $filename = "rapport_maintenance_" . $startDate->format('Y-m-d') . "_" . $endDate->format('Y-m-d') . ".xlsx";
+            
+            return Excel::download($export, $filename);
+            
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Erreur lors de l\'export Excel')
+                ->body('Une erreur est survenue: ' . $e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
+    
 
     public function getTitle(): string
     {
@@ -138,10 +172,5 @@ class MaintenanceReport extends Page implements HasForms
     public function getHeading(): string
     {
         return 'Rapport de Maintenance';
-    }
-
-    public function getSubheading(): ?string
-    {
-        return 'Maîtriser les coûts de maintenance et maximiser la disponibilité des véhicules';
     }
 }
