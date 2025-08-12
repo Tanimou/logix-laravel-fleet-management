@@ -2,11 +2,11 @@
 
 namespace App\Jobs;
 
-use App\Events\AllReportsExportCompleted;
 use App\Exports\AllReportsExport;
 use App\Models\User;
 use App\Services\AdvancedReportsService;
 use Carbon\Carbon;
+use Filament\Notifications\Notification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -57,12 +57,6 @@ class GenerateAllReportsExcel implements ShouldQueue
      */
     public function handle(): void
     {
-        $user = User::find($this->userId);
-        if (!$user) {
-            Log::error('User not found for export job', ['user_id' => $this->userId]);
-            return;
-        }
-
         try {
             Log::info('Starting All Reports Excel generation', [
                 'user_id' => $this->userId,
@@ -96,12 +90,8 @@ class GenerateAllReportsExcel implements ShouldQueue
                 'download_url' => $downloadUrl
             ]);
 
-            // Fire success event
-            AllReportsExportCompleted::dispatch($user, true, [
-                'filename' => $this->filename,
-                'download_url' => $downloadUrl,
-                'period' => $this->startDate->format('d/m/Y') . ' au ' . $this->endDate->format('d/m/Y')
-            ]);
+            // Send success notification with download link
+            $this->sendSuccessNotification($downloadUrl);
 
         } catch (\Exception $e) {
             Log::error('All Reports Excel generation failed', [
@@ -111,13 +101,93 @@ class GenerateAllReportsExcel implements ShouldQueue
                 'trace' => $e->getTraceAsString()
             ]);
 
-            // Fire error event
-            AllReportsExportCompleted::dispatch($user, false, [
-                'error' => $e->getMessage()
-            ]);
+            // Send error notification to the user
+            $this->sendErrorNotification($e->getMessage());
             
             // Re-throw to mark job as failed
             throw $e;
+        }
+    }
+
+    /**
+     * Send success notification to user
+     */
+    private function sendSuccessNotification(string $downloadUrl): void
+    {
+        $user = User::find($this->userId);
+        
+        if ($user) {
+            try {
+                // Send database notification with download action
+                Notification::make()
+                    ->title('✅ Fichier Excel prêt !')
+                    ->body(sprintf(
+                        '📊 Votre export complet est prêt à télécharger.<br>' .
+                        '📅 Période: %s au %s<br>' .
+                        '📂 <strong>Cliquez sur "Télécharger" ci-dessous</strong><br>' .
+                        '📁 Nom du fichier: <em>%s</em>',
+                        $this->startDate->format('d/m/Y'),
+                        $this->endDate->format('d/m/Y'),
+                        $this->filename
+                    ))
+                    ->success()
+                    ->persistent()
+                    ->actions([
+                        \Filament\Notifications\Actions\Action::make('download')
+                            ->label('📥 Télécharger maintenant')
+                            ->url($downloadUrl)
+                            ->openUrlInNewTab()
+                    ])
+                    ->sendToDatabase($user);
+                    
+                Log::info('Success notification sent to database', [
+                    'user_id' => $this->userId,
+                    'filename' => $this->filename
+                ]);
+                    
+            } catch (\Exception $e) {
+                Log::error('Failed to send success notification', [
+                    'user_id' => $this->userId,
+                    'error' => $e->getMessage()
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Send error notification to user
+     */
+    private function sendErrorNotification(string $error): void
+    {
+        $user = User::find($this->userId);
+        
+        if ($user) {
+            try {
+                // Send database notification for persistence
+                Notification::make()
+                    ->title('❌ Erreur lors de la génération')
+                    ->body(sprintf(
+                        '😞 Une erreur est survenue lors de la génération de votre fichier Excel.<br>' .
+                        '🔄 Veuillez réessayer dans quelques minutes.<br>' .
+                        '🛠️ Si le problème persiste, contactez l\'équipe technique.<br>' .
+                        '<small>Code d\'erreur: %s</small>',
+                        substr($error, 0, 100) . (strlen($error) > 100 ? '...' : '')
+                    ))
+                    ->danger()
+                    ->persistent()
+                    ->sendToDatabase($user);
+                    
+                Log::info('Error notification sent to database', [
+                    'user_id' => $this->userId,
+                    'error' => substr($error, 0, 100)
+                ]);
+                    
+            } catch (\Exception $e) {
+                Log::error('Failed to send error notification', [
+                    'user_id' => $this->userId,
+                    'error' => $e->getMessage()
+                ]);
+            }
         }
     }
 
@@ -126,12 +196,6 @@ class GenerateAllReportsExcel implements ShouldQueue
      */
     public function failed(\Throwable $exception): void
     {
-        $user = User::find($this->userId);
-        if (!$user) {
-            Log::error('User not found for failed job notification', ['user_id' => $this->userId]);
-            return;
-        }
-
         Log::error('All Reports Excel job failed permanently', [
             'user_id' => $this->userId,
             'company_id' => $this->companyAccountId,
@@ -139,9 +203,6 @@ class GenerateAllReportsExcel implements ShouldQueue
             'trace' => $exception->getTraceAsString()
         ]);
 
-        // Fire error event for permanent failure
-        AllReportsExportCompleted::dispatch($user, false, [
-            'error' => 'Job failed permanently: ' . $exception->getMessage()
-        ]);
+        $this->sendErrorNotification($exception->getMessage());
     }
 }

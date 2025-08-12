@@ -120,6 +120,7 @@ class UserPanelProvider extends PanelProvider
             )
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->sidebarCollapsibleOnDesktop()
+            ->databaseNotifications()
             ->renderHook(
                 'panels::auth.login.form.after',
                 fn () => view('filament.user.login-footer'),

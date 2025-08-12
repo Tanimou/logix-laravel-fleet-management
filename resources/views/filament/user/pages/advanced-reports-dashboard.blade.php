@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="space-y-6" wire:poll.5s="checkExportStatus">
+    <div class="space-y-6">
         <!-- Section d'introduction -->
         <x-filament::section>
             <div class="text-center py-8">
@@ -247,26 +247,3 @@
         </x-filament::section>
     </div>
 </x-filament-panels::page>
-
-@push('scripts')
-<script>
-    document.addEventListener('livewire:init', () => {
-        // Listen for the downloadExport event from Livewire
-        Livewire.on('downloadExport', (data) => {
-            console.log('Starting automatic download:', data[0]);
-            
-            // Create and trigger download
-            const link = document.createElement('a');
-            link.href = data[0].url;
-            link.download = data[0].filename;
-            link.style.display = 'none';
-            
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            
-            console.log('Download triggered for:', data[0].filename);
-        });
-    });
-</script>
-@endpush
