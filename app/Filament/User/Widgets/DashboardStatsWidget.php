@@ -22,7 +22,8 @@ class DashboardStatsWidget extends BaseWidget
         $query = DriverPayment::query();
         if ($user && $user->company_account_id) {
             $query->whereHas('vehicle', function($q) use ($user) {
-                $q->where('company_account_id', $user->company_account_id);
+                $q->where('company_account_id', $user->company_account_id)
+                  ->where('vehicle_category', $user->companyAccount->company->vehicle_category ?? null);
             });
         }
         $today = Carbon::today();
@@ -34,7 +35,8 @@ class DashboardStatsWidget extends BaseWidget
             ->whereDate('payment_date', $today)
             ->when($user && $user->company_account_id, function($q) use ($user) {
                 $q->whereHas('vehicle', function($q2) use ($user) {
-                    $q2->where('company_account_id', $user->company_account_id);
+                    $q2->where('company_account_id', $user->company_account_id)
+                       ->where('vehicle_category', $user->companyAccount->company->vehicle_category ?? null);
                 });
             })
             ->sum('pay_amount');
@@ -43,7 +45,8 @@ class DashboardStatsWidget extends BaseWidget
         $vehiclesInActivity = DriverAssignment::query()->where('status', 'active')
             ->when($user && $user->company_account_id, function($q) use ($user) {
                 $q->whereHas('vehicle', function($q2) use ($user) {
-                    $q2->where('company_account_id', $user->company_account_id);
+                    $q2->where('company_account_id', $user->company_account_id)
+                       ->where('vehicle_category', $user->companyAccount->company->vehicle_category ?? null);
                 });
             })
             ->count();
@@ -52,7 +55,9 @@ class DashboardStatsWidget extends BaseWidget
         $vehiclesToMaintain = VehicleMaintenance::query()->whereIn('status', ['scheduled', 'En attente'])
             ->when($user && $user->company_account_id, function($q) use ($user) {
                 $q->whereHas('vehicle', function($q2) use ($user) {
-                    $q2->where('company_account_id', $user->company_account_id);
+                    $q2->where('company_account_id', $user->company_account_id)
+                       ->where('vehicle_category', $user->companyAccount->company->vehicle_category ?? null);
+
                 });
             })
             ->count();
@@ -61,7 +66,8 @@ class DashboardStatsWidget extends BaseWidget
         $vehiclesInMaintenance = VehicleMaintenance::query()->whereIn('status', ['in progress', 'En cours'])
             ->when($user && $user->company_account_id, function($q) use ($user) {
                 $q->whereHas('vehicle', function($q2) use ($user) {
-                    $q2->where('company_account_id', $user->company_account_id);
+                    $q2->where('company_account_id', $user->company_account_id)
+                       ->where('vehicle_category', $user->companyAccount->company->vehicle_category ?? null);
                 });
             })
             ->count();

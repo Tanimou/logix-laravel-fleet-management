@@ -764,9 +764,6 @@ class AdvancedReportsService
         // Calculate revenue with optimized query
         $totalRevenue = DriverPayment::where('driver_id', $driverId)
             ->whereBetween('payment_date', [$startDate, $endDate])
-            ->when($companyAccountId || $vehicleCategory, function ($query) use ($vehicleQuery) {
-                $query->whereHas('vehicle', $vehicleQuery);
-            })
             ->sum('pay_amount') ?? 0;
 
         // Calculate trips using driver name

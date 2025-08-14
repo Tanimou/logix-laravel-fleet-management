@@ -88,11 +88,7 @@ class LeasingContract extends Model
                     $options['annual_interest_rate'] = $model->annual_interest_rate;
                     break;
             }
-        $user = Auth::user();
-        $companyAccount = CompanyAccount::find($user->company_account_id);
-        $company = $companyAccount ? $companyAccount->company : null;
             $model->options = $options;
-            $model->company_id = $model->company_id ?: $company->id;
         });
     }
 

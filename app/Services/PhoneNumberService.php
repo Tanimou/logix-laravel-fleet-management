@@ -39,9 +39,9 @@ class PhoneNumberService
      * @param  string      $region       Code ISO 3166-1 alpha-2 (ex. CI)
      * @return string|null              Numéro formaté ou null si invalide
      */
-    public static function verifyAndFormatPhoneNumber(string|int $phoneNumber, string $region = 'CI'): ?string
+    public static function verifyAndFormatPhoneNumber( $phoneNumber, string $region = 'CI'): ?string
     {
-        if ($phoneNumber === '') {
+        if ($phoneNumber === '' || $phoneNumber === null) {
             return '';
         }
 

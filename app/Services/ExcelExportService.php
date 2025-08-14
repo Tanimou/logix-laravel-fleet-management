@@ -96,7 +96,7 @@ class ExcelExportService
         // Currency style
         $this->styleCache['currency'] = array_merge($this->styleCache['number'], [
             'numberFormat' => [
-                'formatCode' => '#,##0.00 "MAD"'
+                'formatCode' => '#,##0.00 "FCFA"'
             ]
         ]);
 
@@ -326,7 +326,7 @@ class ExcelExportService
      */
     public function formatCurrency($value): string
     {
-        return number_format((float)$value, 2, ',', ' ') . ' MAD';
+        return number_format((float)$value, 2, ',', ' ') . ' FCFA';
     }
 
     /**

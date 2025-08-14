@@ -6,9 +6,11 @@ use Illuminate\Support\Str;
 class TripData extends BaseModel
 {
     protected $table = 'tripdata';
-    protected $primaryKey = 'id';  // Or whatever your PK is
-    public $incrementing = false;    // If it’s not an auto-increment column
-    protected $keyType = 'string';   // Updated to match the primary key type
+    protected $primaryKey = 'id';
+    public $incrementing = false;
+    protected $keyType = 'string';
+    public $timestamps = true; // Enable timestamps since table has created_at
+    const UPDATED_AT = null; // Disable updated_at since table doesn't have it
 
     protected $fillable = [
         'vehicle',
@@ -35,8 +37,8 @@ class TripData extends BaseModel
         'booked_at',
     ];
 
-
-    /* Boot function to handle model events
+    /**
+     * Boot function to handle model events
      */
     protected static function boot()
     {
@@ -47,6 +49,7 @@ class TripData extends BaseModel
             $model->id = (string) Str::uuid();
         });
     }
+
     /**
      * The company account for the trip.
      */
@@ -58,8 +61,16 @@ class TripData extends BaseModel
     /**
      * Get the vehicle for this trip
      */
-    public function vehicle()
+    public function vehicleInfo()
     {
         return $this->belongsTo(Vehicle::class, 'vehicle', 'id');
+    }
+
+    /**
+     * Get the vendor for this trip
+     */
+    public function vendorInfo()
+    {
+        return $this->belongsTo(TripVendorCompany::class, 'vendor', 'code');
     }
 }

@@ -55,7 +55,8 @@ class CompanyInfoWidget extends BaseWidget
     
     private function getVehicleCount(string $companyAccountId, $user): int
     {
-        $query = Vehicle::where('company_account_id', $companyAccountId);
+        $query = Vehicle::where('company_account_id', $companyAccountId)
+            ->where('vehicle_category', $user->companyAccount->company->vehicle_category ?? null);
         
         // If not a super user, only count vehicles from user's profile
         if (!$user->is_super_user && $user->profile) {

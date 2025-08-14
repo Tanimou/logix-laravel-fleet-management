@@ -134,9 +134,9 @@ class TripDataReportResource extends Resource
                 )
             )
             ->columns([
-                TextColumn::make('vehicle.plate_number')->label('Véhicule')->sortable()->searchable(),
+                TextColumn::make('vehicleInfo.plate_number')->label('Véhicule')->sortable()->searchable(),
                 TextColumn::make('driver_name')->label('Conducteur')->sortable()->searchable(),
-                TextColumn::make('vendor.name')->label('Plateforme')->sortable()->searchable(),
+                TextColumn::make('vendorInfo.name')->label('Plateforme')->sortable()->searchable(),
                 TextColumn::make('start_time')->label('Début')->dateTime('d/m/Y H:i')->sortable(),
                 TextColumn::make('end_time')->label('Fin')->dateTime('d/m/Y H:i')->sortable(),
                 TextColumn::make('distance')->label('Distance (km)')->sortable(),
@@ -173,6 +173,7 @@ class TripDataReportResource extends Resource
         $accountId = Auth::user()->company_account_id;
 
         $query = TripData::query()
+            ->with(['vehicleInfo', 'vendorInfo']) // Updated relationship names
             ->where('company', $accountId)
             ->whereBetween('start_time', [
                 Carbon::parse($startDate)->startOfDay(),
@@ -192,6 +193,47 @@ class TripDataReportResource extends Resource
             'query'     => $query->toSql(),
         ]);
         return $query;
+    }
+
+    /* ───────────────────────  Widget Helper Methods  ───────────────── */
+
+    public static function getTotalTripsCount(
+        ?string $startDate = null,
+        ?string $endDate = null,
+        $vehicleId = null,
+        $vendorId = null,
+        $status = null
+    ): int {
+        $startDate = $startDate ?: now()->startOfMonth()->toDateString();
+        $endDate = $endDate ?: now()->toDateString();
+        
+        return self::getReportQuery($startDate, $endDate, $vehicleId, $vendorId, $status)->count();
+    }
+
+    public static function getTotalDistance(
+        ?string $startDate = null,
+        ?string $endDate = null,
+        $vehicleId = null,
+        $vendorId = null,
+        $status = null
+    ): float {
+        $startDate = $startDate ?: now()->startOfMonth()->toDateString();
+        $endDate = $endDate ?: now()->toDateString();
+        
+        return (float) self::getReportQuery($startDate, $endDate, $vehicleId, $vendorId, $status)->sum('distance');
+    }
+
+    public static function getTotalCost(
+        ?string $startDate = null,
+        ?string $endDate = null,
+        $vehicleId = null,
+        $vendorId = null,
+        $status = null
+    ): float {
+        $startDate = $startDate ?: now()->startOfMonth()->toDateString();
+        $endDate = $endDate ?: now()->toDateString();
+        
+        return (float) self::getReportQuery($startDate, $endDate, $vehicleId, $vendorId, $status)->sum('cost');
     }
 
     /* ─────────────────────────  Pages & Widgets  ────────────────────── */
