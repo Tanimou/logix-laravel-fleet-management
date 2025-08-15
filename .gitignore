@@ -21,3 +21,23 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Development and test files
+debug_alerts.php
+test_*.php
+validate_*.php
+logixlaravel.session.sql
+tracksafe.py
+db_dump.sql
+
+# Public assets (built files)
+/public
+/public/js
+/public/xml*
+public/css/filament/filament/app.css
+public/css/filament/forms/forms.css
+public/js/filament/filament/app.js
+public/js/filament/forms/components/date-time-picker.js
+public/js/filament/forms/components/file-upload.js
+public/js/filament/forms/components/markdown-editor.js
+public/js/filament/tables/components/table.js
