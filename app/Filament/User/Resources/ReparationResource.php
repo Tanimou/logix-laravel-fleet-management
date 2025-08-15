@@ -194,7 +194,9 @@ class ReparationResource extends Resource
         return parent::getEloquentQuery()
             ->where('maintenance_type', 'Reparation')
             ->whereHas('vehicle', function ($query) {
-                $query->where('company_account_id', Auth::user()->company_account_id);
+                $query->where('company_account_id', Auth::user()->company_account_id)
+                    ->where('vehicle_category', Auth::user()->companyAccount->company->vehicle_category ?? null);
+
             });
     }
 }

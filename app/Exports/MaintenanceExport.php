@@ -46,11 +46,17 @@ class MaintenanceExport implements FromCollection, WithEvents, ShouldAutoSize
             AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
 
+                // Set some basic column widths for better readability
+                $sheet->getColumnDimension('A')->setWidth(15);
+                $sheet->getColumnDimension('B')->setWidth(20);
+                $sheet->getColumnDimension('C')->setWidth(25);
+                $sheet->getColumnDimension('D')->setWidth(20);
+
                 $currentRow = 1;
 
                 // Title
                 $sheet->setCellValue('A' . $currentRow, 'Rapport de Maintenance');
-                $sheet->mergeCells("A{$currentRow}:P{$currentRow}");
+                $sheet->mergeCells("A{$currentRow}:I{$currentRow}");
                 $sheet->getStyle('A' . $currentRow)->applyFromArray([
                     'font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => '1F4E79']],
                     'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
@@ -62,9 +68,9 @@ class MaintenanceExport implements FromCollection, WithEvents, ShouldAutoSize
 
                 // Date range + generated at
                 $sheet->setCellValue('A' . $currentRow, 'Période: ' . $this->getDateRangeText());
-                $sheet->setCellValue('L' . $currentRow, 'Généré le: ' . Carbon::now()->format('d/m/Y à H:i'));
+                $sheet->setCellValue('F' . $currentRow, 'Généré le: ' . Carbon::now()->format('d/m/Y à H:i'));
                 $sheet->getStyle('A' . $currentRow)->getFont()->setBold(true);
-                $sheet->getStyle('L' . $currentRow)->getFont()->setItalic(true);
+                $sheet->getStyle('F' . $currentRow)->getFont()->setItalic(true);
                 $currentRow += 2;
 
                 // Fetch data - ONLY ONCE
@@ -149,50 +155,61 @@ class MaintenanceExport implements FromCollection, WithEvents, ShouldAutoSize
                 // Section: Détails des maintenances
                 if ($data['maintenance_records']->isNotEmpty()) {
                     $sheet->setCellValue('A' . $currentRow, 'Détails des maintenances');
-                    $sheet->mergeCells("A{$currentRow}:P{$currentRow}");
+                    $sheet->mergeCells("A{$currentRow}:N{$currentRow}");
                     $sheet->getStyle('A' . $currentRow)->applyFromArray($this->sectionTitleStyle());
                     $currentRow += 1;
                     
                     // Headers
                     $detailHeaders = [
-                        'Véhicule', 'Type de maintenance', 'Responsable', 'Téléphone responsable',
-                        'Garage', 'Lieu', 'Statut', 'Motif', 'Description',
-                        'Date début', 'Date début probable', 'Date fin', 'Date fin probable',
-                        'Coût', 'Durée', 'Description maintenance'
+                        'Véhicule', 'Responsable', 'Garage', 'Lieu', 'Statut', 'Description',
+                        'Date fin probable', 'Coût', 'Durée'
                     ];
                     
                     $sheet->fromArray([$detailHeaders], null, 'A' . $currentRow);
                     $headerRow = $currentRow;
-                    $sheet->getStyle("A{$headerRow}:P{$headerRow}")->applyFromArray($this->tableHeaderStyle());
+                    $sheet->getStyle("A{$headerRow}:I{$headerRow}")->applyFromArray($this->tableHeaderStyle());
+                    $sheet->getRowDimension($headerRow)->setRowHeight(25); // Set header row height
+                    
+                    // Set explicit column widths for better readability
+                    $sheet->getColumnDimension('A')->setWidth(15); // Véhicule
+                    $sheet->getColumnDimension('B')->setWidth(20); // Responsable
+                    $sheet->getColumnDimension('C')->setWidth(25); // Garage
+                    $sheet->getColumnDimension('D')->setWidth(20); // Lieu
+                    $sheet->getColumnDimension('E')->setWidth(12); // Statut
+                    $sheet->getColumnDimension('F')->setWidth(30); // Description
+                    $sheet->getColumnDimension('G')->setWidth(18); // Date fin probable
+                    $sheet->getColumnDimension('H')->setWidth(15); // Coût
+                    $sheet->getColumnDimension('I')->setWidth(12); // Durée
+                    
+                    // Enable text wrapping for description column
+                    $sheet->getStyle('F:F')->getAlignment()->setWrapText(false);
+                    
                     $currentRow += 1;
                     
                     $detailStart = $currentRow;
                     foreach ($data['maintenance_records'] as $maintenance) {
                         $sheet->fromArray([[
                             $maintenance->vehicle->plate_number ?? ($maintenance->vehicle->brand . ' ' . $maintenance->vehicle->model),
-                            $maintenance->maintenance_type ?? 'Non spécifié',
                             $maintenance->maintenance_responsable ?? 'Non spécifié',
-                            $maintenance->maintenance_responsable_phone_number ?? 'Non spécifié',
-                            $maintenance->maintenance_garage ?? 'Non spécifié',
+                            $maintenance->maintenanceGarage->name ?? 'Non spécifié',
                             $maintenance->maintenance_location ?? 'Non spécifié',
                             $this->translateStatus($maintenance->status),
-                            $maintenance->motif ?? 'Non spécifié',
                             $maintenance->description ?? 'Non spécifiée',
-                            $maintenance->maintenance_start_date ? Carbon::parse($maintenance->maintenance_start_date)->format('d/m/Y H:i') : 'Non définie',
-                            $maintenance->maintenance_start_date_probable ? Carbon::parse($maintenance->maintenance_start_date_probable)->format('d/m/Y H:i') : 'Non définie',
-                            $maintenance->maintenance_end_date ? Carbon::parse($maintenance->maintenance_end_date)->format('d/m/Y H:i') : 'Non définie',
-                            $maintenance->maintenance_end_date_probable ? Carbon::parse($maintenance->maintenance_end_date_probable)->format('d/m/Y H:i') : 'Non définie',
+                            $maintenance->maintenance_end_date_probable ? Carbon::parse($maintenance->maintenance_end_date_probable)->format('d/m/Y') : 'Non définie',
                             $maintenance->maintenance_cost ? $this->excelService->formatCurrency($maintenance->maintenance_cost) : $this->excelService->formatCurrency(0),
                             $maintenance->duration ? $maintenance->duration . ' heures' : '0 heures',
-                            $maintenance->maintenance_description ?? 'Non spécifiée'
                         ]], null, 'A' . $currentRow);
+                        
+                        // Set row height for better readability
+                        $sheet->getRowDimension($currentRow)->setRowHeight(20);
+                        
                         $currentRow++;
                     }
                     
                     if ($currentRow > $detailStart) {
-                        $this->applyTableStyle($sheet, "A{$detailStart}:P" . ($currentRow - 1));
+                        $this->applyTableStyle($sheet, "A{$detailStart}:I" . ($currentRow - 1));
                         // Outline full detail table
-                        $sheet->getStyle("A{$headerRow}:P" . ($currentRow - 1))->applyFromArray([
+                        $sheet->getStyle("A{$headerRow}:I" . ($currentRow - 1))->applyFromArray([
                             'borders' => ['outline' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '9CA3AF']]],
                         ]);
                     }
@@ -217,7 +234,11 @@ class MaintenanceExport implements FromCollection, WithEvents, ShouldAutoSize
     {
         return [
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+                'wrapText' => true
+            ],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '4472C4']],
             'borders' => [
                 'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '000000']],

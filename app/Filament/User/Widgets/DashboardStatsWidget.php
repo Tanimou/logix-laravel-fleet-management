@@ -60,6 +60,7 @@ class DashboardStatsWidget extends BaseWidget
 
                 });
             })
+            ->where('maintenance_type', 'Maintenance')
             ->count();
 
         // Maintenances en cours
@@ -70,6 +71,8 @@ class DashboardStatsWidget extends BaseWidget
                        ->where('vehicle_category', $user->companyAccount->company->vehicle_category ?? null);
                 });
             })
+            ->where('maintenance_type', 'Maintenance')
+
             ->count();
 
         // Reliquats
